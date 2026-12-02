@@ -1,0 +1,42 @@
+countries:
+  BR:
+    name: Brazil
+    accepted_documents:
+      - CPF
+      - RG
+      - CNH
+    country_risk: 1
+    currency: BRL
+    minimum_age: 18
+  US:
+    name: United States
+    accepted_documents:
+      - passport
+      - drivers_license
+      - SSN
+    country_risk: 1
+    currency: USD
+    minimum_age: 18
+  PT:
+    name: Portugal
+    accepted_documents:
+      - passport
+      - citizen_card
+      - tax_id
+    country_risk: 1
+    currency: EUR
+    minimum_age: 18
+  IR:
+    name: Iran
+    accepted_documents:
+      - passport
+    country_risk: 4
+    currency: IRR
+    minimum_age: 18
+  KP:
+    name: North Korea
+    accepted_documents:
+      - passport
+    country_risk: 5
+    currency: KPW
+    minimum_age: 18

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial de instalação e primeiros passos no projeto de onboarding KYC/AML.">
+  <title>Tutorial inicial | Onboarding KYC/AML</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 860px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 860px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { overflow-x: auto; padding: 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tutorial inicial</h1>
+    <p>Onboarding KYC/AML — ambiente, domínio e verificações da Fase 1.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que você vai encontrar</h2>
+      <p>Este projeto é uma base em Python para simular a abertura de contas com validação KYC/AML e futura integração com o Sydle One. A Fase 1 entrega modelos de domínio, configurações de países e ferramentas de qualidade; as APIs e o fluxo de onboarding serão adicionados nas próximas fases.</p>
+      <ul>
+        <li><code>app/domain/models.py</code>: modelos Pydantic para cliente, documento, risco e decisão de compliance.</li>
+        <li><code>app/domain/countries.py</code>: carregamento e validação da configuração de países.</li>
+        <li><code>config/countries.yaml</code>: documentos aceitos, risco, moeda e idade mínima por país.</li>
+        <li><code>tests/</code>: testes dos modelos e da configuração.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>2. Preparar o ambiente</h2>
+      <p>É necessário ter Python 3.12. No PowerShell, abra a pasta do projeto, crie e ative um ambiente virtual e instale as dependências listadas em <code>requirements.txt</code>:</p>
+      <pre><code>py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt</code></pre>
+      <p>Se o comando <code>py -3.12</code> não estiver disponível, instale o Python 3.12 e use <code>python -m venv .venv</code> para criar o ambiente. A ativação é opcional: você também pode executar os comandos pelo interpretador em <code>.venv\Scripts\python</code>.</p>
+      <p>O <code>requirements.txt</code> inclui as dependências da aplicação e as ferramentas de desenvolvimento, como pytest, Ruff e pre-commit.</p>
+      <details>
+        <summary>Alternativa com uv</summary>
+        <p>O projeto continua compatível com <a href="https://docs.astral.sh/uv/">uv</a>. Na pasta do projeto, use:</p>
+        <pre><code>python -m uv sync --group dev</code></pre>
+      </details>
+    </section>
+
+    <section>
+      <h2>3. Validar a instalação</h2>
+      <p>Execute a suíte de testes e as verificações de estilo:</p>
+      <pre><code>python -m pytest
+python -m ruff check .
+python -m ruff format --check .</code></pre>
+      <p>Para rodar também os hooks de pre-commit em todos os arquivos versionados:</p>
+      <pre><code>python -m pre_commit install
+python -m pre_commit run --all-files</code></pre>
+      <p class="note">O primeiro comando de pre-commit instala o hook no clone local. Os hooks verificam Ruff, formatação, YAML e whitespace antes dos commits.</p>
+    </section>
+
+    <section>
+      <h2>4. Conhecer os modelos</h2>
+      <p>Os modelos rejeitam campos extras e validam os dados na criação. Códigos de país e moeda são normalizados para maiúsculas; documentos vencidos e datas de nascimento futuras são inválidos.</p>
+      <p>Exemplo de validação de um cliente:</p>
+      <pre><code>from datetime import date
+from app.domain.models import Applicant
+
+cliente = Applicant(
+    full_name="Ana Silva",
+    date_of_birth=date(1990, 5, 10),
+    nationality="br",
+    residence_country="br",
+    tax_id="12345678900",
+    income=12000,
+    income_currency="brl",
+    occupation="Engenheira",
+)
+
+print(cliente.residence_country)  # BR
+print(cliente.income_currency)    # BRL</code></pre>
+      <p>Se os dados forem inválidos, o Pydantic lança <code>ValidationError</code> com os campos que precisam ser corrigidos.</p>
+    </section>
+
+    <section>
+      <h2>5. Configurar países</h2>
+      <p>Edite <code>config/countries.yaml</code> para adicionar ou atualizar um país. Cada entrada usa um código ISO de duas letras e define:</p>
+      <ul>
+        <li><code>name</code>: nome legível do país.</li>
+        <li><code>accepted_documents</code>: tipos de documento aceitos.</li>
+        <li><code>country_risk</code>: nível inteiro de risco entre 1 e 5.</li>
+        <li><code>currency</code>: código da moeda com três letras.</li>
+        <li><code>minimum_age</code>: idade mínima para abertura de conta.</li>
+      </ul>
+      <p>Carregue a configuração com <code>from app.domain.countries import load_countries</code> e <code>countries = load_countries()</code>. O resultado é um dicionário de códigos para objetos <code>CountryConfig</code>; erros de arquivo ou configuração são reportados, não ocultados.</p>
+    </section>
+
+    <section>
+      <h2>6. Próximos passos</h2>
+      <p>Acompanhe o <a href="../../ROADMAP.md">roadmap</a> para as próximas entregas: servidor Sydle mock, serviços de sanções e câmbio, regras de onboarding e interface CLI.</p>
+      <footer><a href="../../README.md">Voltar ao README do projeto</a></footer>
+    </section>
+  </main>
+</body>
+</html>
