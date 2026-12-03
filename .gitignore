@@ -9,3 +9,7 @@ dist/
 build/
 *.db
 *.sqlite3
+
+/demo_fase4.py
+/decidir_revisao.py
+

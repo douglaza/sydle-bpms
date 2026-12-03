@@ -28,6 +28,12 @@ O mesmo servidor expõe `POST /screening` para busca aproximada em uma lista fic
 
 Consulte `/docs` para os schemas e o [tutorial didático da Fase 3](data/tutorials/tutorial-fase-3.html) para exemplos passo a passo no PowerShell e no Swagger UI.
 
+## Fase 4 — Regras e integração
+
+`OnboardingService` coordena validação do país/documento, screening, conversão para USD, score de risco e decisões. A interface `SydleClient` desacopla o serviço da implementação HTTP `MockSydleClient`, que renova tokens e repete falhas transitórias com espera exponencial. O `Idempotency-Key` evita processos duplicados; avaliação e decisão ficam junto ao processo e as transições são auditadas no histórico SQLite. Os logs mascaram o nome e não registram identificadores fiscais.
+
+Consulte o [tutorial passo a passo da Fase 4](data/tutorials/tutorial-fase-4.html) para executar o fluxo integrado.
+
 ## Requisitos
 
 - Python 3.12
@@ -70,7 +76,16 @@ app/
   domain/
     models.py
     countries.py
+  clients/
+    sydle.py
+    mock_services.py
+  services/
+    onboarding.py
+    risk.py
+mock_services/
+mock_sydle/
 config/
+data/tutorials/
 tests/
 ```
 

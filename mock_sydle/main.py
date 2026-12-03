@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import json
 import logging
 import secrets
@@ -9,7 +10,7 @@ import sqlite3
 import time
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 import httpx
@@ -20,6 +21,7 @@ from mock_services.screening import router as screening_router
 from mock_sydle.config import MockSettings
 from mock_sydle.database import connect, initialize_database, transaction
 from mock_sydle.schemas import (
+    COMPLIANCE_ROLE,
     HistoryResponse,
     InstanceCreate,
     InstanceResponse,
@@ -33,7 +35,6 @@ from mock_sydle.schemas import (
 )
 
 logger = logging.getLogger(__name__)
-COMPLIANCE_ROLE = "compliance_analyst"
 ALLOWED_TRANSITIONS = {
     ProcessStatus.IN_REVIEW: {ProcessStatus.APPROVED, ProcessStatus.REJECTED},
 }
@@ -46,6 +47,21 @@ def utc_now() -> str:
 
 def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def idempotency_fingerprint(data: dict[str, Any], secret: str) -> str:
+    application = data.get("application", data)
+    canonical = json.dumps(
+        application,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    return hmac.new(
+        secret.encode("utf-8"),
+        canonical.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
 
 
 def unauthorized() -> HTTPException:
@@ -158,11 +174,15 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
         "/processes/account_onboarding/instances",
         response_model=InstanceResponse,
         status_code=status.HTTP_201_CREATED,
-        dependencies=[authenticated],
     )
     async def create_instance(
         body: InstanceCreate,
         request: Request,
+        client_id: str = Depends(authenticate),
+        idempotency_key: Annotated[
+            str | None,
+            Header(alias="Idempotency-Key", min_length=1, max_length=255),
+        ] = None,
     ) -> InstanceResponse:
         current_settings: MockSettings = request.app.state.settings
         instance_id = str(uuid4())
@@ -171,6 +191,38 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
         status_value = ProcessStatus.IN_REVIEW
         details = {"reason": "Onboarding instance created"}
         with transaction(current_settings.database_path) as connection:
+            if idempotency_key is not None:
+                request_hash = idempotency_fingerprint(
+                    body.data,
+                    current_settings.client_secret,
+                )
+                existing = connection.execute(
+                    """
+                    SELECT request_hash, instance_id
+                    FROM idempotency_records
+                    WHERE client_id = ? AND idempotency_key = ?
+                    """,
+                    (client_id, idempotency_key),
+                ).fetchone()
+                if existing is not None:
+                    if existing["request_hash"] != request_hash:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=(
+                                "Idempotency-Key was already used with different application data"
+                            ),
+                        )
+                    existing_instance = connection.execute(
+                        "SELECT * FROM instances WHERE id = ?",
+                        (existing["instance_id"],),
+                    ).fetchone()
+                    if existing_instance is None:
+                        raise HTTPException(
+                            status_code=500,
+                            detail="Idempotency record references a missing instance",
+                        )
+                    return instance_from_row(existing_instance)
+
             connection.execute(
                 """
                 INSERT INTO instances(id, process_key, status, data, created_at, updated_at)
@@ -185,6 +237,21 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
                     now,
                 ),
             )
+            if idempotency_key is not None:
+                connection.execute(
+                    """
+                    INSERT INTO idempotency_records(
+                        client_id, idempotency_key, request_hash, instance_id, created_at
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        client_id,
+                        idempotency_key,
+                        request_hash,
+                        instance_id,
+                        now,
+                    ),
+                )
             connection.execute(
                 """
                 INSERT INTO tasks(id, instance_id, role, status, created_at)
@@ -346,6 +413,20 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
             if task is None:
                 raise HTTPException(status_code=404, detail="Task not found")
             if task["status"] != TaskStatus.PENDING.value:
+                if (
+                    task["status"] == TaskStatus.COMPLETED.value
+                    and task["outcome"] == new_status.value
+                    and task["reason"] == body.reason
+                    and task["decided_by"] == body.decided_by
+                ):
+                    return TaskResponse(
+                        id=task_id,
+                        instance_id=task["instance_id"],
+                        role=task["role"],
+                        status=TaskStatus.COMPLETED,
+                        created_at=task["created_at"],
+                        completed_at=task["completed_at"],
+                    )
                 raise HTTPException(status_code=409, detail="Task is already completed")
 
             old_status = ProcessStatus(task["instance_status"])

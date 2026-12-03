@@ -73,12 +73,12 @@ onboarding-kyc/
 **Entrega:** endpoints `/screening` e `/fx/convert` funcionando.
 
 ## Fase 4 — Regras e integração (1–2 dias)
-- [ ] Interface `SydleClient` e implementação `MockSydleClient`
-- [ ] Novas tentativas com espera crescente (`tenacity`) e renovação automática do token
-- [ ] Idempotência (`Idempotency-Key`): o mesmo pedido não cria dois processos
-- [ ] Score de risco: país, PEP, semelhança com sanções, renda convertida e ocupação
-- [ ] Decisões: risco baixo → aprovação automática; risco alto → revisão manual; sanção confirmada → rejeição
-- [ ] Mascarar dados pessoais nos logs (LGPD/GDPR) e manter trilha de auditoria
+- [x] Interface `SydleClient` e implementação `MockSydleClient`
+- [x] Novas tentativas com espera crescente (`tenacity`) e renovação automática do token
+- [x] Idempotência (`Idempotency-Key`): o mesmo pedido não cria dois processos
+- [x] Score de risco: país, PEP, semelhança com sanções, renda convertida e ocupação
+- [x] Decisões: risco baixo → aprovação automática; risco alto → revisão manual; sanção confirmada → rejeição
+- [x] Mascarar dados pessoais nos logs (LGPD/GDPR) e manter trilha de auditoria
 
 **Entrega:** fluxo completo rodando de ponta a ponta via código.
 

@@ -47,6 +47,14 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
     error TEXT,
     attempted_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS idempotency_records (
+    client_id TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    request_hash TEXT NOT NULL,
+    instance_id TEXT NOT NULL REFERENCES instances(id),
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (client_id, idempotency_key)
+);
 CREATE INDEX IF NOT EXISTS idx_tasks_role_status ON tasks(role, status);
 CREATE INDEX IF NOT EXISTS idx_history_instance ON history(instance_id, id);
 """

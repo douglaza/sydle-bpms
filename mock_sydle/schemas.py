@@ -6,6 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+COMPLIANCE_ROLE = "compliance_analyst"
+
 
 class ProcessStatus(StrEnum):
     IN_REVIEW = "in_review"

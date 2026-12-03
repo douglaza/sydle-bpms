@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial passo a passo da integração e das regras de onboarding da Fase 4.">
+  <title>Tutorial Fase 4 | Regras e integração</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: .55rem; border: 1px solid #dce3ed; text-align: left; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 4 — Regras e integração</h1>
+    <p>Monte um onboarding completo, entenda a decisão de risco e acompanhe o processo no Sydle mock.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que este tutorial vai fazer</h2>
+      <p>Você vai executar um pequeno programa Python que recebe um cliente e seus documentos, consulta o screening e o câmbio mock, calcula o risco e cria um processo no servidor Sydle mock. O programa decide automaticamente os casos de baixo risco; casos que precisam de análise ficam na fila de compliance; uma correspondência confirmada em sanções é rejeitada.</p>
+      <p>Os exemplos de código deste tutorial são trechos completos para copiar. Use o botão <strong>Copiar</strong> no canto superior direito de cada janela e cole o conteúdo no arquivo ou terminal indicado no passo. O botão copia somente o código da janela.</p>
+      <p class="note">Este projeto é uma demonstração. Os nomes, cotações e regras são fictícios e não constituem validação KYC/AML adequada a produção. Não use dados pessoais reais.</p>
+    </section>
+
+    <section>
+      <h2>2. Preparar e iniciar a API mock</h2>
+      <ol>
+        <li>Abra a pasta do repositório no VS Code.</li>
+        <li>Selecione <strong>Terminal → Novo Terminal</strong>. Esse será o <strong>Terminal 1 (servidor)</strong>.</li>
+        <li>Ative o ambiente virtual e inicie o Uvicorn. Deixe o terminal aberto durante o tutorial.</li>
+      </ol>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell), a partir da pasta do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Abra <a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000/health</a> no navegador. A resposta esperada é <code>{"status":"ok"}</code>. A API interativa fica em <a href="http://127.0.0.1:8000/docs">/docs</a>.</p>
+    </section>
+
+    <section>
+      <h2>3. Criar o programa de demonstração</h2>
+      <p>Abra outro terminal integrado com <strong>Terminal → Novo Terminal</strong> (o <strong>Terminal 2</strong>). Crie um arquivo chamado <code>demo_fase4.py</code> na raiz do repositório. No VS Code, clique com o botão direito na pasta do projeto, escolha <strong>Novo Arquivo</strong> e digite esse nome.</p>
+      <p>Copie o código completo abaixo pelo botão e cole dentro de <code>demo_fase4.py</code>. Ele usa o caso de baixo risco e uma chave fixa para que executar o mesmo exemplo de novo não crie outro processo.</p>
+      <p class="where">Este código é Python: cole no arquivo <code>demo_fase4.py</code>, não no terminal nem na barra do navegador.</p>
+      <pre><code>import asyncio
+from datetime import date, timedelta
+
+import httpx
+
+from app.clients.mock_services import MockFxClient, MockScreeningClient
+from app.clients.sydle import MockSydleClient
+from app.domain.models import Applicant, Document
+from app.services.onboarding import OnboardingService
+
+BASE_URL = "http://127.0.0.1:8000"
+CLIENT_ID = "demo-client"
+CLIENT_SECRET = "demo-secret"
+IDEMPOTENCY_KEY = "tutorial-fase4-ana-001"
+
+
+async def main():
+    today = date.today()
+    applicant = Applicant(
+        full_name="Mariana Souza",
+        date_of_birth=today - timedelta(days=35 * 365),
+        nationality="BR",
+        residence_country="BR",
+        tax_id="12345678900",
+        income=5000,
+        income_currency="BRL",
+        occupation="Teacher",
+    )
+    document = Document(
+        document_type="CPF",
+        document_number="DOC-12345",
+        issuing_country="BR",
+        issue_date=today - timedelta(days=365),
+        expiry_date=today + timedelta(days=365),
+    )
+
+    async with MockSydleClient(BASE_URL, CLIENT_ID, CLIENT_SECRET) as sydle:
+        async with httpx.AsyncClient(timeout=10) as service_http:
+            onboarding = OnboardingService(
+                sydle_client=sydle,
+                screening_client=MockScreeningClient(BASE_URL, service_http),
+                fx_client=MockFxClient(BASE_URL, service_http),
+            )
+            result = await onboarding.submit(
+                applicant,
+                [document],
+                idempotency_key=IDEMPOTENCY_KEY,
+            )
+
+            print(f"Processo: {result.instance.id}")
+            print(f"Estado no Sydle mock: {result.instance.status.value}")
+            print(f"Decisão: {result.decision.status.value}")
+            print(f"Score: {result.risk_assessment.score}/100")
+            print(f"Nível: {result.risk_assessment.level.value}")
+
+            history = await sydle.get_history(result.instance.id)
+            print("Histórico:")
+            for event in history:
+                print(f"  {event.from_status} -> {event.to_status}: {event.details}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+      <p>Repare que o programa cria um <code>MockSydleClient</code>, clientes para screening e câmbio, e então os entrega ao <code>OnboardingService</code>. Essa separação permite substituir a implementação Sydle depois sem reescrever as regras de onboarding.</p>
+    </section>
+
+    <section>
+      <h2>4. Executar e interpretar o resultado</h2>
+      <p>Volte ao Terminal 2, ative o ambiente virtual se necessário e execute o arquivo:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell), na raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python .\demo_fase4.py</code></pre>
+      <p>Para este exemplo, o serviço deve mostrar score baixo, decisão <code>approved</code> e estado final do processo <code>approved</code>. O histórico deve conter a entrada em <code>in_review</code> seguida da transição automática para <code>approved</code>.</p>
+      <p>A chave <code>IDEMPOTENCY_KEY</code> identifica esta solicitação lógica. Se repetir exatamente a mesma entrada com a mesma chave, a API retorna o processo já criado. Se mudar o solicitante ou os documentos, gere uma chave nova; reutilizar a antiga com dados diferentes resulta em HTTP 409.</p>
+    </section>
+
+    <section>
+      <h2>5. Como o score de risco é calculado</h2>
+      <p>Estas regras são pesos demonstrativos implementados em <code>app/services/risk.py</code>. A renda é convertida para USD antes de pontuar.</p>
+      <table>
+        <thead><tr><th>Fator</th><th>Pontos</th></tr></thead>
+        <tbody>
+          <tr><td>Risco do país</td><td>10 pontos por nível (níveis 1–5)</td></tr>
+          <tr><td>PEP confirmado ou sinalizado</td><td>+20</td></tr>
+          <tr><td>Similaridade com sanções ≥80</td><td>25% da similaridade, arredondada</td></tr>
+          <tr><td>Renda convertida ≥ USD 50.000</td><td>+10; a partir de USD 100.000, +20</td></tr>
+          <tr><td>Ocupação em categoria configurada como mais arriscada</td><td>+15</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Score de 0–29: risco baixo, aprovação automática.</li>
+        <li>Score de 30–59: risco médio, revisão manual.</li>
+        <li>Score de 60–100: risco alto, revisão manual.</li>
+        <li>Similaridade de sanções ≥95: correspondência considerada confirmada e rejeitada pelo sistema, independentemente do nível.</li>
+      </ul>
+      <p>Uma similaridade entre 80 e 94,99 eleva o score e solicita revisão; não é tratada como confirmação. Ajustes de pesos e palavras de ocupações ficam em <code>app/services/risk.py</code>.</p>
+    </section>
+
+    <section>
+      <h2>6. Reproduzir os cenários de revisão e rejeição</h2>
+      <p>Para solicitar revisão manual pelo sinal PEP da lista fictícia, mude no arquivo Python o nome para <code>Jordan Sample Person</code> e troque a chave por <code>tutorial-fase4-pep-001</code>. Execute de novo. O resultado deve ser <code>manual_review</code>, e o processo permanecerá em <code>in_review</code> com uma tarefa pendente.</p>
+      <p>Para simular uma correspondência confirmada em sanções, use <code>Alexandra Example Doe</code> e uma nova chave, por exemplo <code>tutorial-fase4-sanctions-001</code>. A decisão será <code>rejected</code>. Esses nomes existem apenas no arquivo de dados mock.</p>
+      <p>O mesmo serviço valida que o país está configurado, que o solicitante atende à idade mínima e que cada documento é aceito para o país de residência. Uma entrada inválida é interrompida antes das chamadas aos serviços externos.</p>
+      <p>Se o resultado for <code>manual_review</code>, a decisão final pertence ao analista. Para simular essa ação separadamente, copie o identificador do processo que o programa imprimiu, crie outro arquivo na raiz chamado <code>decidir_revisao.py</code> e cole o código abaixo. Substitua <code>COLE_AQUI_O_ID_DO_PROCESSO</code> pelo identificador copiado.</p>
+      <p class="where">Este código é um programa Python completo: cole em <code>decidir_revisao.py</code>.</p>
+      <pre><code>import asyncio
+
+from app.clients.sydle import MockSydleClient
+from app.domain.models import ComplianceDecision, DecisionStatus
+
+BASE_URL = "http://127.0.0.1:8000"
+CLIENT_ID = "demo-client"
+CLIENT_SECRET = "demo-secret"
+INSTANCE_ID = "COLE_AQUI_O_ID_DO_PROCESSO"
+
+
+async def main():
+    async with MockSydleClient(BASE_URL, CLIENT_ID, CLIENT_SECRET) as sydle:
+        pending_tasks = await sydle.get_tasks(role="compliance_analyst")
+        task = next(
+            (item for item in pending_tasks if item.instance_id == INSTANCE_ID),
+            None,
+        )
+        if task is None:
+            raise RuntimeError("Não há tarefa pendente para esse processo.")
+
+        await sydle.complete_task(
+            task.id,
+            ComplianceDecision(
+                status=DecisionStatus.APPROVED,
+                reason="Reviewed by compliance analyst",
+                decided_by="analyst-001",
+            ),
+        )
+        updated = await sydle.get_instance(INSTANCE_ID)
+        print(f"Estado após revisão: {updated.status.value}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+      <p>No Terminal 2, execute <code>python .\decidir_revisao.py</code>. Para rejeitar, troque <code>DecisionStatus.APPROVED</code> por <code>DecisionStatus.REJECTED</code> e use uma justificativa apropriada. A decisão fica registrada no histórico do processo.</p>
+      <p>O processo e a trilha de transições são persistidos no SQLite. O assessment, os resultados de screening, a conversão e a decisão automática também ficam anexados aos dados do processo para auditoria.</p>
+    </section>
+
+    <section>
+      <h2>7. Retentativas, renovação de token e idempotência</h2>
+      <p><code>MockSydleClient</code> obtém um token em <code>POST /auth/token</code>, reutiliza-o até perto da expiração e pede outro se recebe HTTP 401. Erros de transporte e HTTP 5xx são repetidos até quatro vezes, com espera exponencial entre tentativas. Os outros códigos 4xx são reportados sem retry.</p>
+      <p>Cada criação de processo envia o cabeçalho <code>Idempotency-Key</code>. A combinação do cliente autenticado, chave e dados da aplicação fica registrada no SQLite. Uma repetição não cria outra instância nem outra tarefa; a mesma decisão em uma tarefa também pode ser repetida com segurança.</p>
+      <p>Para testar retries manualmente, o servidor da Fase 2 aceita <code>X-Mock-Failure</code>; veja a seção de falhas no <a href="./tutorial-fase-2.html">tutorial da Fase 2</a>.</p>
+    </section>
+
+    <section>
+      <h2>8. Privacidade e trilha de auditoria</h2>
+      <p>Os logs do serviço mostram apenas o nome mascarado (por exemplo, <code>M*** S***</code>), país, identificador do processo, score e decisão. O identificador fiscal não é incluído nos logs. No entanto, para simular um cadastro real, os dados completos do solicitante e documentos ficam armazenados no SQLite do processo.</p>
+      <p>Use apenas os dados fictícios deste tutorial, mantenha o banco local fora do Git e não publique credenciais. A trilha de estados fica disponível no histórico do processo; detalhes da avaliação ficam no objeto de dados associado à instância.</p>
+    </section>
+
+    <section>
+      <h2>9. Executar os testes</h2>
+      <p>Com o ambiente ativado, rode todos os testes no Terminal 2. Eles cobrem as regras de score, renovação do token, retries, idempotência, masking e o fluxo ponta a ponta:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>python -m pytest</code></pre>
+      <p>Consulte o <a href="../../ROADMAP.md">roadmap</a> para as etapas seguintes e o <a href="../../README.md">README</a> para o resumo do projeto.</p>
+      <footer>
+        <a href="./tutorial-fase-3.html">Tutorial da Fase 3</a> ·
+        <a href="./tutorial-fase-2.html">Tutorial da Fase 2</a> ·
+        <a href="./tutorial-inicial.html">Tutorial inicial</a>
+      </footer>
+    </section>
+  </main>
+  <script>
+    function fallbackCopy(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand("copy");
+      textarea.remove();
+      return copied;
+    }
+
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.title = "Copiar código";
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        let copied = false;
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(code.innerText);
+            copied = true;
+          } catch {
+            copied = false;
+          }
+        }
+        if (!copied) {
+          try {
+            copied = fallbackCopy(code.innerText);
+          } catch {
+            copied = false;
+          }
+        }
+        label.textContent = copied ? "Copiado!" : "Falha ao copiar";
+        button.setAttribute("aria-label", copied ? "Código copiado" : "Falha ao copiar código");
+        button.title = copied ? "Código copiado" : "Selecione e copie o código manualmente";
+        window.setTimeout(() => {
+          label.textContent = "Copiar";
+          button.setAttribute("aria-label", "Copiar código");
+          button.title = "Copiar código";
+        }, 2000);
+      });
+      pre.appendChild(button);
+    });
+  </script>
+</body>
+</html>

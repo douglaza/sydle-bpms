@@ -84,6 +84,16 @@ def test_process_lifecycle_persists_history_and_completes_compliance_task(client
     )
     assert completed.status_code == 200
     assert completed.json()["status"] == "completed"
+    repeated_completion = client.post(
+        f"/tasks/{task['id']}/complete",
+        headers=headers,
+        json={
+            "outcome": "approved",
+            "reason": "Documentos conferidos",
+            "decided_by": "analyst@example.test",
+        },
+    )
+    assert repeated_completion.status_code == 200
     assert client.get(f"/instances/{instance['id']}", headers=headers).json()["status"] == (
         "approved"
     )
@@ -105,6 +115,48 @@ def test_process_lifecycle_persists_history_and_completes_compliance_task(client
         ).status_code
         == 409
     )
+
+
+def test_idempotency_key_reuses_process_and_rejects_changed_application(client):
+    headers = {
+        **issue_token(client),
+        "Idempotency-Key": "onboard-request-001",
+    }
+    original_body = {"data": {"application": {"applicant": {"full_name": "Ana Silva"}}}}
+    first = client.post(
+        "/processes/account_onboarding/instances",
+        headers=headers,
+        json=original_body,
+    )
+    replay = client.post(
+        "/processes/account_onboarding/instances",
+        headers=headers,
+        json=original_body,
+    )
+
+    assert first.status_code == 201
+    assert replay.status_code == 201
+    assert replay.json()["id"] == first.json()["id"]
+    assert (
+        client.get("/tasks?role=compliance_analyst", headers=headers).json()[0]["instance_id"]
+        == first.json()["id"]
+    )
+    assert (
+        len(
+            client.get(
+                f"/instances/{first.json()['id']}/history",
+                headers=headers,
+            ).json()
+        )
+        == 1
+    )
+
+    conflict = client.post(
+        "/processes/account_onboarding/instances",
+        headers=headers,
+        json={"data": {"application": {"applicant": {"full_name": "Different Person"}}}},
+    )
+    assert conflict.status_code == 409
 
 
 @pytest.mark.parametrize("outcome", ["approved", "rejected"])
