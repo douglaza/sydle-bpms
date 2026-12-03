@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial passo a passo dos serviços mock de screening e câmbio da Fase 3.">
+  <title>Tutorial Fase 3 | Screening e câmbio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 860px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 860px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { overflow-x: auto; padding: 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 3 — Screening e câmbio</h1>
+    <p>Passo a passo para consultar a lista fictícia e converter valores pela API local.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que vamos fazer</h2>
+      <p>Neste tutorial você vai iniciar o servidor da Fase 2 e chamar dois serviços auxiliares:</p>
+      <ul>
+        <li><code>POST /screening</code>: compara um nome com uma lista inteiramente fictícia de exemplos classificados como sanções ou PEP. A comparação aproximada usa RapidFuzz.</li>
+        <li><code>POST /fx/convert</code>: converte um valor usando as cotações mock definidas no projeto. Uma pequena variação aleatória pode ser ligada para demonstrações.</li>
+      </ul>
+      <p>Os exemplos abaixo usam <strong>Windows PowerShell</strong> no terminal integrado do VS Code. Não são comandos Bash, código Python nem algo para colar na barra de endereço. Você também pode usar o Swagger UI no navegador, explicado na seção 7.</p>
+      <p class="note">Estes endpoints são mocks locais de demonstração e não usam listas de sanções reais nem cotações financeiras atuais. Não os exponha como serviços de produção. Para as consultas deste tutorial não é necessário obter token.</p>
+    </section>
+
+    <section>
+      <h2>2. Iniciar o servidor</h2>
+      <ol>
+        <li>Abra a pasta do repositório no VS Code e selecione <strong>Terminal → Novo Terminal</strong>.</li>
+        <li>Ative o ambiente e inicie o Uvicorn. Deixe esse terminal aberto — ele é o <strong>Terminal 1 (servidor)</strong>.</li>
+      </ol>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell), a partir da raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Quando aparecer a mensagem de que o servidor está pronto, abra <a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000/health</a> no navegador. Você deve ver <code>{"status":"ok"}</code>.</p>
+      <p>Crie outro terminal pelo menu <strong>Terminal → Novo Terminal</strong>. Este será o <strong>Terminal 2 (chamadas da API)</strong>. Ative o ambiente e defina a URL base:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+$baseUrl = 'http://127.0.0.1:8000'</code></pre>
+      <p>Execute os próximos blocos, na ordem, no mesmo Terminal 2. A variável <code>$baseUrl</code> será reutilizada pelos dois serviços.</p>
+    </section>
+
+    <section>
+      <h2>3. Fazer uma consulta de screening</h2>
+      <p>Envie o nome completo no corpo JSON. O servidor procura candidatos cuja similaridade seja pelo menos 80 pontos numa escala de 0 a 100. Cole e execute este bloco no Terminal 2:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$screening = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/screening" `
+  -ContentType 'application/json' `
+  -Body (@{
+    full_name = 'Alexandra Example Doe'
+  } | ConvertTo-Json)
+
+$screening | ConvertTo-Json -Depth 5</code></pre>
+      <p>A resposta contém <code>matched</code> e uma lista <code>matches</code>. Cada resultado informa o nome fictício, a categoria (<code>sanctions</code> ou <code>pep</code>), um identificador mock, o país fictício e a pontuação. Para esta correspondência exata, a pontuação deve ser 100.</p>
+      <p>Agora teste uma variação de digitação do mesmo nome. Uma pontuação alta indica semelhança, não confirma que se trata da mesma pessoa:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$approximate = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/screening" `
+  -ContentType 'application/json' `
+  -Body (@{
+    full_name = 'Alexandra Exampel Doe'
+  } | ConvertTo-Json)
+
+$approximate.matches | Format-Table full_name, category, score</code></pre>
+      <p>Para testar uma entrada classificada como PEP, altere o nome:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$pep = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/screening" `
+  -ContentType 'application/json' `
+  -Body (@{
+    full_name = 'Jordan Sample Person'
+  } | ConvertTo-Json)
+
+$pep.matches | Format-Table full_name, category, score</code></pre>
+      <p>Você pode controlar o corte de similaridade com <code>minimum_score</code> (0–100) e o máximo de resultados com <code>max_results</code> (1–50). Por exemplo, para exigir 90 pontos e limitar a três candidatos, adicione esses campos ao objeto enviado:</p>
+      <pre><code>minimum_score = 90
+max_results = 3</code></pre>
+      <p>As entradas de demonstração estão em <code>mock_services/data/screening_entities.json</code>. Edite esse arquivo para alterar a lista mock. Os nomes são exemplos sintéticos; não representam pessoas ou cadastros reais.</p>
+    </section>
+
+    <section>
+      <h2>4. Converter moedas com cotação fixa</h2>
+      <p>A tabela de exemplo informa quantas unidades de cada moeda equivalem a 1 USD (por exemplo, 1 USD = 5,2 BRL). A conversão é calculada a partir dessa moeda base. Faça uma conversão de 100 dólares para reais:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$conversion = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/fx/convert" `
+  -ContentType 'application/json' `
+  -Body (@{
+    amount = 100
+    from_currency = 'USD'
+    to_currency = 'BRL'
+  } | ConvertTo-Json)
+
+$conversion | Format-List amount, from_currency, converted_amount, to_currency, exchange_rate</code></pre>
+      <p>Com as taxas iniciais, o resultado é <code>520 BRL</code> e a taxa efetiva é <code>5.2</code> BRL por USD. As taxas são fixas e estão em <code>mock_services/data/fx_rates.json</code>. Moedas precisam ser códigos de três letras configurados nesse arquivo; uma moeda desconhecida ou quantia menor/igual a zero retorna HTTP 422.</p>
+      <p>Outras taxas incluídas no mock: EUR 0,92; GBP 0,79; JPY 149; CAD 1,36; CHF 0,89; AUD 1,52; NZD 1,65; MXN 17,1; SGD 1,34 unidades por USD.</p>
+    </section>
+
+    <section>
+      <h2>5. Ativar uma variação cambial opcional</h2>
+      <p>Por padrão, a cotação não varia. Para a demonstração, você pode configurar um limite máximo percentual; em cada conversão elegível, o mock sorteia uma variação entre o limite negativo e positivo. Para ativá-la, pare o servidor no Terminal 1 com <kbd>Ctrl</kbd>+<kbd>C</kbd>, configure a variável e inicie novamente:</p>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell):</p>
+      <pre><code>$env:MOCK_FX_MAX_VARIATION_PERCENT = '2'
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>O exemplo permite variação entre -2% e +2%. O limite aceito é de 0 a 20%. Para voltar a cotações estáveis, pare o servidor, defina o limite como zero e inicie-o novamente:</p>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell):</p>
+      <pre><code>$env:MOCK_FX_MAX_VARIATION_PERCENT = '0'
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Como alternativa, envie <code>apply_variation = $false</code> no JSON de uma chamada para mantê-la sem variação mesmo com o recurso ligado:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$stableConversion = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/fx/convert" `
+  -ContentType 'application/json' `
+  -Body (@{
+    amount = 100
+    from_currency = 'USD'
+    to_currency = 'BRL'
+    apply_variation = $false
+  } | ConvertTo-Json)
+
+$stableConversion | Format-List converted_amount, exchange_rate, variation_percent</code></pre>
+      <p>A resposta diferencia <code>base_exchange_rate</code> da taxa aplicada (<code>exchange_rate</code>) e informa a <code>variation_percent</code> sorteada. A taxa usada é apenas ilustrativa.</p>
+    </section>
+
+    <section>
+      <h2>6. Onde conferir ou editar os dados</h2>
+      <ul>
+        <li>Lista inteiramente fictícia de screening: <code>mock_services/data/screening_entities.json</code>.</li>
+        <li>Cotações mock fixas por USD: <code>mock_services/data/fx_rates.json</code>.</li>
+        <li>Limite da variação opcional: variável de ambiente <code>MOCK_FX_MAX_VARIATION_PERCENT</code>.</li>
+      </ul>
+      <p>Os serviços são disponibilizados pelo mesmo servidor local da Fase 2 e aparecem na documentação OpenAPI como grupos <strong>Screening</strong> e <strong>Foreign exchange</strong>.</p>
+    </section>
+
+    <section>
+      <h2>7. Alternativa: usar Swagger UI no navegador</h2>
+      <p>Se preferir não digitar comandos no terminal, mantenha o servidor ativo no Terminal 1 e abra <a href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a> no navegador. Não cole os blocos PowerShell no Swagger; a interface gera as chamadas HTTP por você.</p>
+      <ol>
+        <li>Localize o grupo <strong>Screening</strong>, expanda <code>POST /screening</code> e clique em <strong>Try it out</strong>.</li>
+        <li>No campo Request body, mantenha ou substitua o JSON de exemplo, como <code>{"full_name":"Alexandra Example Doe","minimum_score":80,"max_results":10}</code>.</li>
+        <li>Clique em <strong>Execute</strong> e leia o resultado em <strong>Responses</strong>.</li>
+        <li>Localize o grupo <strong>Foreign exchange</strong>, expanda <code>POST /fx/convert</code> e clique em <strong>Try it out</strong>.</li>
+        <li>Preencha o corpo, por exemplo <code>{"amount":100,"from_currency":"USD","to_currency":"BRL","apply_variation":true}</code>, clique em <strong>Execute</strong> e confira o valor convertido e as taxas.</li>
+      </ol>
+      <p>Essas rotas mock não exigem Bearer token. Se você usar os endpoints de processo da Fase 2, eles continuam exigindo token, como explicado no <a href="./tutorial-fase-2.html">tutorial da Fase 2</a>.</p>
+    </section>
+
+    <section>
+      <h2>8. Testes e próximos passos</h2>
+      <p>Com o ambiente virtual ativo, execute os testes no terminal:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>python -m pytest</code></pre>
+      <p>Os testes validam correspondências exatas e aproximadas, entradas sem resultados, taxas fixas, moedas inválidas e os modos com/sem variação. Para acompanhar a próxima etapa, consulte o <a href="../../ROADMAP.md">roadmap</a> e o <a href="../../README.md">README</a>.</p>
+      <footer><a href="./tutorial-fase-2.html">Tutorial da Fase 2</a> · <a href="./tutorial-inicial.html">Tutorial inicial</a></footer>
+    </section>
+  </main>
+</body>
+</html>

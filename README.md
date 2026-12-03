@@ -22,6 +22,12 @@ python -m uvicorn mock_sydle.main:app --reload
 
 Abra a documentação interativa em [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). O tutorial da [Fase 2](data/tutorials/tutorial-fase-2.html) apresenta o fluxo completo de chamadas, configurações de falha e webhooks.
 
+## Fase 3 — Serviços auxiliares mockados
+
+O mesmo servidor expõe `POST /screening` para busca aproximada em uma lista fictícia de sanções/PEP e `POST /fx/convert` para conversão com cotações estáticas. A variação cambial é opcional, fica desligada por padrão e pode ser limitada com `MOCK_FX_MAX_VARIATION_PERCENT`. Os serviços são exemplos locais, sem dados financeiros ou listas reais.
+
+Consulte `/docs` para os schemas e o [tutorial didático da Fase 3](data/tutorials/tutorial-fase-3.html) para exemplos passo a passo no PowerShell e no Swagger UI.
+
 ## Requisitos
 
 - Python 3.12

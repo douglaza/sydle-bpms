@@ -1,0 +1,26 @@
+[
+  {
+    "match_id": "MOCK-SAN-001",
+    "full_name": "Alexandra Example Doe",
+    "category": "sanctions",
+    "country": "ZZ"
+  },
+  {
+    "match_id": "MOCK-SAN-002",
+    "full_name": "Morgan Demo Individual",
+    "category": "sanctions",
+    "country": "YY"
+  },
+  {
+    "match_id": "MOCK-PEP-001",
+    "full_name": "Jordan Sample Person",
+    "category": "pep",
+    "country": "XX"
+  },
+  {
+    "match_id": "MOCK-PEP-002",
+    "full_name": "Taylor Mock Candidate",
+    "category": "pep",
+    "country": "WW"
+  }
+]

@@ -17,6 +17,7 @@ class MockSettings(BaseModel):
     token_ttl_seconds: int = Field(gt=0)
     failure_mode: FailureMode = "none"
     failure_latency_seconds: float = Field(ge=0)
+    fx_max_variation_percent: float = Field(default=0, ge=0, le=20)
     webhook_urls: list[str] = Field(default_factory=list)
 
     @field_validator("webhook_urls")
@@ -44,5 +45,6 @@ class MockSettings(BaseModel):
             token_ttl_seconds=int(os.getenv("MOCK_SYDLE_TOKEN_TTL_SECONDS", "3600")),
             failure_mode=os.getenv("MOCK_SYDLE_FAILURE_MODE", "none"),
             failure_latency_seconds=float(os.getenv("MOCK_SYDLE_FAILURE_LATENCY_SECONDS", "2")),
+            fx_max_variation_percent=float(os.getenv("MOCK_FX_MAX_VARIATION_PERCENT", "0")),
             webhook_urls=[url.strip() for url in raw_urls.split(",") if url.strip()],
         )

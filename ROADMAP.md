@@ -67,8 +67,8 @@ onboarding-kyc/
 **Entrega:** mock subindo com `uvicorn` e documentação no `/docs`.
 
 ## Fase 3 — Serviços auxiliares mockados (1 dia)
-- [ ] Lista fictícia de sanções e PEP, com busca aproximada de nomes (`rapidfuzz`)
-- [ ] Serviço de câmbio (cotações fixas, com variação opcional)
+- [x] Lista fictícia de sanções e PEP, com busca aproximada de nomes (`rapidfuzz`)
+- [x] Serviço de câmbio (cotações fixas, com variação opcional)
 
 **Entrega:** endpoints `/screening` e `/fx/convert` funcionando.
 

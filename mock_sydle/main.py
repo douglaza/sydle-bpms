@@ -15,6 +15,8 @@ from uuid import uuid4
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, status
 
+from mock_services.fx import router as fx_router
+from mock_services.screening import router as screening_router
 from mock_sydle.config import MockSettings
 from mock_sydle.database import connect, initialize_database, transaction
 from mock_sydle.schemas import (
@@ -94,6 +96,8 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = configured
+    app.include_router(screening_router)
+    app.include_router(fx_router)
 
     async def authenticate(
         request: Request,
