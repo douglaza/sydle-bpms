@@ -82,12 +82,12 @@ onboarding-kyc/
 
 **Entrega:** fluxo completo rodando de ponta a ponta via código.
 
-## Fase 5 — Interface e demonstração (1 dia)
-- [ ] CLI: `onboard submit`, `onboard status`, `compliance queue`, `compliance decide`
+## Fase 5 — Interface e demonstração
+- [x] CLI: `onboard submit`, `onboard status`, `compliance queue`, `compliance decide`
 - [ ] (Opcional) Painel Streamlit com a fila do analista e métricas por país
-- [ ] Alerta de prazo para revisões atrasadas
+- [x] Alerta de prazo para revisões atrasadas (padrão: 24 horas; ajustável na CLI)
 
-**Entrega:** demonstração dos 4 cenários abaixo.
+**Entrega:** comandos de terminal para operar onboarding e compliance e alertar tarefas acima do prazo. O painel Streamlit continua opcional.
 
 ## Fase 6 — Qualidade e entrega (1 dia)
 - [ ] Testes unitários de cada regra de risco

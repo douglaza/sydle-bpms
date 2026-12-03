@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial passo a passo da CLI de onboarding e da fila de compliance da Fase 5.">
+  <title>Tutorial Fase 5 | CLI e compliance</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 5 — CLI e fila de compliance</h1>
+    <p>Crie um processo, acompanhe seu estado e conclua uma revisão pelo terminal.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que vamos fazer</h2>
+      <p>Este passo a passo usa os comandos <code>onboard</code> e <code>compliance</code>. Você vai enviar dados sintéticos de uma pessoa marcada como PEP, localizar a tarefa de revisão, registrar uma aprovação e consultar o estado final.</p>
+      <p>Os comandos são executados no <strong>PowerShell integrado do VS Code</strong>, a partir da pasta raiz do repositório. Não cole os blocos de comando no navegador ou no Swagger.</p>
+      <p class="note">Os dados são fictícios e o prazo de 24 horas é apenas uma configuração demonstrativa, não uma política regulatória. Não use dados pessoais reais.</p>
+    </section>
+
+    <section>
+      <h2>2. Instalar os comandos</h2>
+      <p>Abra <strong>Terminal → Novo Terminal</strong> no VS Code. No Terminal 1, ative o ambiente virtual e instale o projeto em modo editável; isso registra os comandos no ambiente atual:</p>
+      <p class="where">Execute no Terminal 1 (PowerShell), a partir da raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip install -e .</code></pre>
+      <p>Confirme que os dois comandos estão disponíveis:</p>
+      <pre><code>onboard --help
+compliance --help</code></pre>
+    </section>
+
+    <section>
+      <h2>3. Iniciar o servidor mock</h2>
+      <p>Deixe o Terminal 1 aberto e inicie a API em outro terminal, para que o servidor continue rodando durante os próximos passos.</p>
+      <p class="where">Execute no Terminal 2 (PowerShell), na raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Quando aparecer a mensagem de inicialização concluída, o servidor está pronto em <code>http://127.0.0.1:8000</code>. Mantenha esse terminal aberto. Os comandos da CLI usam essa URL e as credenciais de demonstração padrão; se você personalizou o servidor, configure as mesmas variáveis de ambiente na sessão da CLI.</p>
+      <p>Se alterou a URL ou as credenciais do mock, execute este bloco no terminal em que vai usar a CLI, preenchendo os mesmos valores configurados no servidor. Para a configuração padrão, pule este passo.</p>
+      <p class="where">Execute no Terminal 1 (PowerShell), somente se personalizou o servidor:</p>
+      <pre><code>$env:SYDLE_BASE_URL = "http://127.0.0.1:8000"
+$env:MOCK_SYDLE_CLIENT_ID = "demo-client"
+$env:MOCK_SYDLE_CLIENT_SECRET = "demo-secret"</code></pre>
+    </section>
+
+    <section>
+      <h2>4. Usar os dados de exemplo já incluídos</h2>
+      <p>O arquivo <code>application.json</code> já está na raiz do repositório, com dados fictícios e <code>is_pep: true</code> para levar o fluxo à revisão manual. Não é necessário criá-lo. Se quiser personalizar o cenário, abra esse arquivo no VS Code e ajuste os campos do solicitante/documento.</p>
+      <p class="where">Opcional: execute no Terminal 1 (PowerShell) para conferir o conteúdo que será enviado:</p>
+      <pre><code>Get-Content .\application.json</code></pre>
+    </section>
+
+    <section>
+      <h2>5. Enviar o onboarding</h2>
+      <p>Volte ao Terminal 1 (o terminal de comandos; o servidor continua no Terminal 2) e envie o arquivo com uma chave de idempotência. Se repetir exatamente a solicitação com a mesma chave, o servidor reutiliza o processo existente.</p>
+      <p class="where">Execute no Terminal 1 (PowerShell):</p>
+      <pre><code>onboard submit --input .\application.json --idempotency-key tutorial-fase5-rafael-001</code></pre>
+      <p>A resposta exibe o ID, o estado, o score e a decisão. Neste exemplo, espere <code>in_review</code> e <code>manual_review</code>. Copie o ID e guarde-o no PowerShell para consultar o processo:</p>
+      <pre><code>$processId = "COLE_AQUI_O_ID_IMPRESSO"
+onboard status $processId</code></pre>
+      <p>O comando de estado lê o processo no servidor; ele não altera nem reenvia a solicitação.</p>
+    </section>
+
+    <section>
+      <h2>6. Consultar a fila e o alerta de prazo</h2>
+      <p>A fila mostra tarefas pendentes e o tempo de espera. O padrão é 24 horas; para escolher outro limite, passe <code>--deadline-hours</code>. Quando o tempo de espera ultrapassa o limite, a linha da tarefa mostra <strong>ALERTA</strong>.</p>
+      <p class="where">Execute no Terminal 1 (PowerShell):</p>
+      <pre><code>compliance queue
+compliance queue --deadline-hours 48</code></pre>
+      <p>Para ver o alerta sem esperar 24 horas, use um limite curto de demonstração. Após pelo menos 36 segundos, a tarefa criada neste tutorial será marcada como atrasada:</p>
+      <p class="where">Execute no Terminal 1 (PowerShell), depois de aguardar:</p>
+      <pre><code>compliance queue --deadline-hours 0.01</code></pre>
+      <p>Copie o ID da tarefa exibido na fila. O prazo afeta apenas o alerta; ele não aprova, rejeita nem remove tarefas.</p>
+    </section>
+
+    <section>
+      <h2>7. Registrar a decisão do analista</h2>
+      <p>Use o ID da tarefa da fila. Para esta demonstração, registre aprovação e informe um motivo e o identificador fictício do analista:</p>
+      <p class="where">Execute no Terminal 1 (PowerShell), substituindo o ID da tarefa:</p>
+      <pre><code>$taskId = "COLE_AQUI_O_ID_DA_TAREFA"
+compliance decide $taskId `
+  --decision approved `
+  --reason "Documentos conferidos" `
+  --decided-by "analyst-001"</code></pre>
+      <p>A resposta confirma a decisão persistida. Consulte novamente o processo:</p>
+      <pre><code>onboard status $processId</code></pre>
+      <p>O estado final deve aparecer como <code>approved</code>. Uma tarefa concluída não pode receber outra decisão. Se tentar decidir novamente, a CLI informa o estado atual sem alterar o processo.</p>
+    </section>
+
+    <footer>
+      <p>Comandos disponíveis: <code>onboard submit</code>, <code>onboard status</code>, <code>compliance queue</code> e <code>compliance decide</code>. Consulte <code>onboard --help</code> ou <code>compliance --help</code> para ver as opções.</p>
+    </footer>
+  </main>
+  <script>
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code.innerText);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = code.innerText;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard unavailable");
+          }
+          label.textContent = "Copiado!";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+        } catch {
+          label.textContent = "Falha ao copiar";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 2000);
+        }
+      });
+      pre.appendChild(button);
+    });
+  </script>
+</body>
+</html>

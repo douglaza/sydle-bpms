@@ -77,84 +77,26 @@ python -m uvicorn mock_sydle.main:app --reload</code></pre>
     </section>
 
     <section>
-      <h2>3. Criar o programa de demonstração</h2>
-      <p>Abra outro terminal integrado com <strong>Terminal → Novo Terminal</strong> (o <strong>Terminal 2</strong>). Crie um arquivo chamado <code>demo_fase4.py</code> na raiz do repositório. No VS Code, clique com o botão direito na pasta do projeto, escolha <strong>Novo Arquivo</strong> e digite esse nome.</p>
-      <p>Copie o código completo abaixo pelo botão e cole dentro de <code>demo_fase4.py</code>. Ele usa o caso de baixo risco e uma chave fixa para que executar o mesmo exemplo de novo não crie outro processo.</p>
-      <p class="where">Este código é Python: cole no arquivo <code>demo_fase4.py</code>, não no terminal nem na barra do navegador.</p>
-      <pre><code>import asyncio
-from datetime import date, timedelta
-
-import httpx
-
-from app.clients.mock_services import MockFxClient, MockScreeningClient
-from app.clients.sydle import MockSydleClient
-from app.domain.models import Applicant, Document
-from app.services.onboarding import OnboardingService
-
-BASE_URL = "http://127.0.0.1:8000"
-CLIENT_ID = "demo-client"
-CLIENT_SECRET = "demo-secret"
-IDEMPOTENCY_KEY = "tutorial-fase4-ana-001"
-
-
-async def main():
-    today = date.today()
-    applicant = Applicant(
-        full_name="Mariana Souza",
-        date_of_birth=today - timedelta(days=35 * 365),
-        nationality="BR",
-        residence_country="BR",
-        tax_id="12345678900",
-        income=5000,
-        income_currency="BRL",
-        occupation="Teacher",
-    )
-    document = Document(
-        document_type="CPF",
-        document_number="DOC-12345",
-        issuing_country="BR",
-        issue_date=today - timedelta(days=365),
-        expiry_date=today + timedelta(days=365),
-    )
-
-    async with MockSydleClient(BASE_URL, CLIENT_ID, CLIENT_SECRET) as sydle:
-        async with httpx.AsyncClient(timeout=10) as service_http:
-            onboarding = OnboardingService(
-                sydle_client=sydle,
-                screening_client=MockScreeningClient(BASE_URL, service_http),
-                fx_client=MockFxClient(BASE_URL, service_http),
-            )
-            result = await onboarding.submit(
-                applicant,
-                [document],
-                idempotency_key=IDEMPOTENCY_KEY,
-            )
-
-            print(f"Processo: {result.instance.id}")
-            print(f"Estado no Sydle mock: {result.instance.status.value}")
-            print(f"Decisão: {result.decision.status.value}")
-            print(f"Score: {result.risk_assessment.score}/100")
-            print(f"Nível: {result.risk_assessment.level.value}")
-
-            history = await sydle.get_history(result.instance.id)
-            print("Histórico:")
-            for event in history:
-                print(f"  {event.from_status} -> {event.to_status}: {event.details}")
-
-
-if __name__ == "__main__":
-    asyncio.run(main())</code></pre>
-      <p>Repare que o programa cria um <code>MockSydleClient</code>, clientes para screening e câmbio, e então os entrega ao <code>OnboardingService</code>. Essa separação permite substituir a implementação Sydle depois sem reescrever as regras de onboarding.</p>
+      <h2>3. Arquivos de exemplo já incluídos</h2>
+      <p>Não é necessário criar nem copiar arquivos de programa. O repositório já contém <code>application.json</code> com dados fictícios, <code>demo_fase4.py</code> como atalho para o comando de onboarding e <code>decidir_revisao.py</code> como atalho para as decisões de compliance.</p>
+      <p>Os dados do cadastro ficam no JSON porque incluem vários campos relacionados. Você pode abrir e editar esse arquivo; os valores que variam a cada execução, como a chave de idempotência, o ID da tarefa e a decisão, são informados como parâmetros nos comandos.</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell), a partir da raiz do projeto:</p>
+      <pre><code>Get-Content .\application.json
+python .\demo_fase4.py --help
+python .\decidir_revisao.py --help</code></pre>
     </section>
 
     <section>
-      <h2>4. Executar e interpretar o resultado</h2>
-      <p>Volte ao Terminal 2, ative o ambiente virtual se necessário e execute o arquivo:</p>
+      <h2>4. Enviar o cadastro e interpretar o resultado</h2>
+      <p>O arquivo de exemplo marca o solicitante como PEP, por isso o processo deve ir para revisão manual. Execute o atalho já existente; não crie nem edite um arquivo Python:</p>
       <p class="where">Execute no Terminal 2 do VS Code (PowerShell), na raiz do projeto:</p>
       <pre><code>.\.venv\Scripts\Activate.ps1
-python .\demo_fase4.py</code></pre>
-      <p>Para este exemplo, o serviço deve mostrar score baixo, decisão <code>approved</code> e estado final do processo <code>approved</code>. O histórico deve conter a entrada em <code>in_review</code> seguida da transição automática para <code>approved</code>.</p>
-      <p>A chave <code>IDEMPOTENCY_KEY</code> identifica esta solicitação lógica. Se repetir exatamente a mesma entrada com a mesma chave, a API retorna o processo já criado. Se mudar o solicitante ou os documentos, gere uma chave nova; reutilizar a antiga com dados diferentes resulta em HTTP 409.</p>
+python .\demo_fase4.py submit --input .\application.json --idempotency-key tutorial-fase4-pep-001</code></pre>
+      <p>A resposta esperada inclui estado <code>in_review</code>, decisão <code>manual_review</code> e score 30/100. Copie o ID do processo e consulte o estado a qualquer momento:</p>
+      <p class="where">Substitua o texto entre aspas pelo ID impresso no passo anterior:</p>
+      <pre><code>$processId = "COLE_AQUI_O_ID_DO_PROCESSO"
+python .\demo_fase4.py status $processId</code></pre>
+      <p>A chave passada por <code>--idempotency-key</code> identifica a solicitação. Repetir os mesmos dados com a mesma chave reutiliza o processo; se editar o JSON, use uma chave nova para evitar HTTP 409.</p>
     </section>
 
     <section>
@@ -181,47 +123,19 @@ python .\demo_fase4.py</code></pre>
 
     <section>
       <h2>6. Reproduzir os cenários de revisão e rejeição</h2>
-      <p>Para solicitar revisão manual pelo sinal PEP da lista fictícia, mude no arquivo Python o nome para <code>Jordan Sample Person</code> e troque a chave por <code>tutorial-fase4-pep-001</code>. Execute de novo. O resultado deve ser <code>manual_review</code>, e o processo permanecerá em <code>in_review</code> com uma tarefa pendente.</p>
-      <p>Para simular uma correspondência confirmada em sanções, use <code>Alexandra Example Doe</code> e uma nova chave, por exemplo <code>tutorial-fase4-sanctions-001</code>. A decisão será <code>rejected</code>. Esses nomes existem apenas no arquivo de dados mock.</p>
+      <p>Para testar baixo risco, altere <code>is_pep</code> para <code>false</code> em <code>application.json</code> e use uma chave nova. Para um PEP da lista fictícia, use <code>Jordan Sample Person</code> como nome e também gere outra chave. Cada submissão cria ou reutiliza o processo conforme a chave e os dados enviados.</p>
+      <p>Para simular uma correspondência confirmada em sanções, troque o nome para <code>Alexandra Example Doe</code>, defina outra chave e execute novamente o mesmo comando <code>demo_fase4.py submit</code>. O resultado será <code>rejected</code>. Esses nomes existem apenas no arquivo de dados mock.</p>
       <p>O mesmo serviço valida que o país está configurado, que o solicitante atende à idade mínima e que cada documento é aceito para o país de residência. Uma entrada inválida é interrompida antes das chamadas aos serviços externos.</p>
-      <p>Se o resultado for <code>manual_review</code>, a decisão final pertence ao analista. Para simular essa ação separadamente, copie o identificador do processo que o programa imprimiu, crie outro arquivo na raiz chamado <code>decidir_revisao.py</code> e cole o código abaixo. Substitua <code>COLE_AQUI_O_ID_DO_PROCESSO</code> pelo identificador copiado.</p>
-      <p class="where">Este código é um programa Python completo: cole em <code>decidir_revisao.py</code>.</p>
-      <pre><code>import asyncio
-
-from app.clients.sydle import MockSydleClient
-from app.domain.models import ComplianceDecision, DecisionStatus
-
-BASE_URL = "http://127.0.0.1:8000"
-CLIENT_ID = "demo-client"
-CLIENT_SECRET = "demo-secret"
-INSTANCE_ID = "COLE_AQUI_O_ID_DO_PROCESSO"
-
-
-async def main():
-    async with MockSydleClient(BASE_URL, CLIENT_ID, CLIENT_SECRET) as sydle:
-        pending_tasks = await sydle.get_tasks(role="compliance_analyst")
-        task = next(
-            (item for item in pending_tasks if item.instance_id == INSTANCE_ID),
-            None,
-        )
-        if task is None:
-            raise RuntimeError("Não há tarefa pendente para esse processo.")
-
-        await sydle.complete_task(
-            task.id,
-            ComplianceDecision(
-                status=DecisionStatus.APPROVED,
-                reason="Reviewed by compliance analyst",
-                decided_by="analyst-001",
-            ),
-        )
-        updated = await sydle.get_instance(INSTANCE_ID)
-        print(f"Estado após revisão: {updated.status.value}")
-
-
-if __name__ == "__main__":
-    asyncio.run(main())</code></pre>
-      <p>No Terminal 2, execute <code>python .\decidir_revisao.py</code>. Para rejeitar, troque <code>DecisionStatus.APPROVED</code> por <code>DecisionStatus.REJECTED</code> e use uma justificativa apropriada. A decisão fica registrada no histórico do processo.</p>
+      <p>Se o resultado for <code>manual_review</code>, abra a fila, encontre a linha cujo campo <code>Processo</code> corresponde a <code>$processId</code>, copie o ID dessa tarefa e passe a decisão como parâmetro. A CLI impede que uma tarefa concluída seja alterada e mostra o estado atual de forma clara.</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell). Substitua o ID e escolha <code>approved</code> ou <code>rejected</code>:</p>
+      <pre><code>python .\decidir_revisao.py queue
+$taskId = "COLE_AQUI_O_ID_DA_TAREFA"
+python .\decidir_revisao.py decide $taskId `
+  --decision approved `
+  --reason "Documentos conferidos" `
+  --decided-by "analyst-001"
+python .\demo_fase4.py status $processId</code></pre>
+      <p>Para rejeitar, passe <code>--decision rejected</code> e uma justificativa apropriada. O ID do processo não precisa ser embutido no programa; ele é obtido a partir da fila e informado no comando.</p>
       <p>O processo e a trilha de transições são persistidos no SQLite. O assessment, os resultados de screening, a conversão e a decisão automática também ficam anexados aos dados do processo para auditoria.</p>
     </section>
 

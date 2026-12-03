@@ -1,0 +1,22 @@
+{
+  "applicant": {
+    "full_name": "Rafael Nascimento",
+    "date_of_birth": "1990-04-15",
+    "nationality": "BR",
+    "residence_country": "BR",
+    "tax_id": "DEMO-123456",
+    "income": 5000,
+    "income_currency": "BRL",
+    "occupation": "Engineer",
+    "is_pep": true
+  },
+  "documents": [
+    {
+      "document_type": "CPF",
+      "document_number": "DOC-DEMO-12345",
+      "issuing_country": "BR",
+      "issue_date": "2020-01-01",
+      "expiry_date": "2030-12-31"
+    }
+  ]
+}

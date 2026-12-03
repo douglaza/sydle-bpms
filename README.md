@@ -34,6 +34,18 @@ Consulte `/docs` para os schemas e o [tutorial didático da Fase 3](data/tutoria
 
 Consulte o [tutorial passo a passo da Fase 4](data/tutorials/tutorial-fase-4.html) para executar o fluxo integrado.
 
+## Fase 5 — CLI e fila de compliance
+
+A CLI permite iniciar solicitações a partir de JSON, consultar o estado de processos, listar tarefas pendentes e registrar decisões do analista. A fila destaca revisões que ultrapassaram o prazo padrão de 24 horas; use `--deadline-hours` para ajustar o limite.
+
+Instale o projeto em modo editável para disponibilizar os comandos `onboard` e `compliance` no ambiente virtual:
+
+```powershell
+python -m pip install -e .
+```
+
+O arquivo de dados fictícios [application.json](application.json) já vem no repositório e pode ser passado com `--input`; não é necessário criá-lo manualmente. Consulte os comandos com `onboard --help` e `compliance --help`. O [tutorial didático da Fase 5](data/tutorials/tutorial-fase-5.html) ensina a submeter um processo, localizar a tarefa e concluir a revisão.
+
 ## Requisitos
 
 - Python 3.12
@@ -45,6 +57,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
+python -m pip install -e .
 ```
 
 Se o comando `py -3.12` não estiver disponível, instale o Python 3.12 e crie o ambiente com `python -m venv .venv`.
