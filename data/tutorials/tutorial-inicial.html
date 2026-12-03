@@ -36,7 +36,7 @@
   <main>
     <section>
       <h2>1. O que você vai encontrar</h2>
-      <p>Este projeto é uma base em Python para simular a abertura de contas com validação KYC/AML e futura integração com o Sydle One. A Fase 1 entrega modelos de domínio, configurações de países e ferramentas de qualidade; as APIs e o fluxo de onboarding serão adicionados nas próximas fases.</p>
+      <p>Este projeto é uma base em Python para simular a abertura de contas com validação KYC/AML e futura integração com o Sydle One. A Fase 1 entrega modelos de domínio e configuração de países; a Fase 2 adiciona a API mock para processos, tarefas de compliance e histórico.</p>
       <ul>
         <li><code>app/domain/models.py</code>: modelos Pydantic para cliente, documento, risco e decisão de compliance.</li>
         <li><code>app/domain/countries.py</code>: carregamento e validação da configuração de países.</li>
@@ -111,7 +111,7 @@ print(cliente.income_currency)    # BRL</code></pre>
 
     <section>
       <h2>6. Próximos passos</h2>
-      <p>Acompanhe o <a href="../../ROADMAP.md">roadmap</a> para as próximas entregas: servidor Sydle mock, serviços de sanções e câmbio, regras de onboarding e interface CLI.</p>
+      <p>Consulte o <a href="./tutorial-fase-2.html">tutorial da Fase 2</a> para executar o mock da API. Acompanhe o <a href="../../ROADMAP.md">roadmap</a> para as próximas entregas: serviços de sanções e câmbio, regras de onboarding e interface CLI.</p>
       <footer><a href="../../README.md">Voltar ao README do projeto</a></footer>
     </section>
   </main>

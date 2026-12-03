@@ -10,6 +10,18 @@ Miniprojeto em Python para simular o onboarding de clientes com integração sub
 - Configuração de países em YAML
 - Ruff, pytest e pre-commit
 
+## Fase 2 — Mock do Sydle One
+
+O mock FastAPI simula a criação e consulta de processos, a fila de compliance e as decisões do analista. Processos, tarefas, tokens e histórico ficam persistidos em SQLite. Os contratos são demonstrativos e não representam uma especificação oficial do Sydle One.
+
+Inicie o servidor localmente:
+
+```powershell
+python -m uvicorn mock_sydle.main:app --reload
+```
+
+Abra a documentação interativa em [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). O tutorial da [Fase 2](data/tutorials/tutorial-fase-2.html) apresenta o fluxo completo de chamadas, configurações de falha e webhooks.
+
 ## Requisitos
 
 - Python 3.12

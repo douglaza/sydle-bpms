@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial da API mock Sydle One, persistência SQLite e webhooks da Fase 2.">
+  <title>Tutorial Fase 2 | Mock Sydle One</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 860px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 860px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { overflow-x: auto; padding: 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 2 — Mock do Sydle One</h1>
+    <p>Suba a API local, crie um processo e acompanhe uma decisão de compliance.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que foi implementado</h2>
+      <p>O pacote <code>mock_sydle</code> oferece uma API FastAPI demonstrativa para autenticação, processos de onboarding, fila do analista, histórico e webhooks. A documentação OpenAPI é servida pelo próprio FastAPI. Os contratos são próprios deste projeto, não uma especificação oficial do Sydle One.</p>
+      <p>A máquina de estados começa em <code>in_review</code> e permite as transições terminais <code>approved</code> ou <code>rejected</code>. Cada transição é gravada no SQLite junto com sua data e detalhes da decisão.</p>
+    </section>
+
+    <section>
+      <h2>2. Preparar dois terminais e iniciar o servidor</h2>
+      <p>Os exemplos dos próximos passos são comandos de <strong>Windows PowerShell</strong>. Eles não são código Python, Bash ou comandos para colar na barra de endereço do navegador. Vamos usar dois terminais: um mantém o servidor ligado e o outro envia as requisições HTTP.</p>
+      <ol>
+        <li>No VS Code, abra a pasta do repositório e selecione <strong>Terminal → Novo Terminal</strong>. Confira que o terminal está na pasta do projeto.</li>
+        <li>Esse será o <strong>Terminal 1 — servidor</strong>. Se ainda não instalou as dependências ou não ativou o ambiente virtual, faça isso conforme o <a href="./tutorial-inicial.html">tutorial inicial</a>.</li>
+        <li>Inicie o servidor no Terminal 1:</li>
+      </ol>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell):</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Deixe esse terminal aberto enquanto usa a API. Quando aparecer uma mensagem indicando que o servidor está em execução, abra <a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000/health</a> no navegador. A resposta esperada é <code>{"status":"ok"}</code>.</p>
+      <p>Agora abra um segundo terminal pelo menu <strong>Terminal → Novo Terminal</strong>. Ele será o <strong>Terminal 2 — chamadas da API</strong>. Ative o ambiente virtual também nele; cada terminal tem seu próprio ambiente e histórico de variáveis:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+$baseUrl = 'http://127.0.0.1:8000'</code></pre>
+      <p>Os blocos dos próximos passos devem ser colados, um por vez e na ordem, no mesmo Terminal 2. Assim, variáveis como <code>$tokenResponse</code>, <code>$headers</code> e <code>$processId</code> continuarão disponíveis.</p>
+      <p class="note">O acento grave <code>`</code> no fim de algumas linhas é o caractere de continuação de linha do PowerShell. Copie os blocos como estão e não deixe espaços depois desse caractere.</p>
+      <p>A documentação interativa também está disponível em <a href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a>; veja a seção 8 para usá-la pelo navegador.</p>
+      <p class="note">As credenciais padrão locais são <code>demo-client</code> e <code>demo-secret</code>. São apenas para desenvolvimento; configure outras credenciais antes de expor o servidor. O endpoint não implementa uma identidade real nem deve ser usado em produção.</p>
+    </section>
+
+    <section>
+      <h2>3. Obter um token</h2>
+      <p>No <strong>Terminal 2 — PowerShell</strong>, cole e execute o bloco abaixo. Ele envia um POST para o servidor, recebe a resposta e guarda o token em <code>$tokenResponse</code>:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$tokenResponse = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/auth/token" `
+  -ContentType 'application/json' `
+  -Body (@{
+    client_id = 'demo-client'
+    client_secret = 'demo-secret'
+  } | ConvertTo-Json)
+
+$headers = @{ Authorization = "Bearer $($tokenResponse.access_token)" }</code></pre>
+      <p>O token fica guardado em <code>$headers</code>, que será usado nas próximas chamadas autenticadas. Para conferir o tipo e a validade sem imprimir o token, execute:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$tokenResponse | Select-Object token_type, expires_in</code></pre>
+      <p>Credenciais incorretas ou token ausente/expirado resultam em HTTP 401.</p>
+    </section>
+
+    <section>
+      <h2>4. Criar um processo</h2>
+      <p>Agora, ainda no Terminal 2, crie um processo de onboarding. O campo <code>data</code> aceita os dados de exemplo e pode ser expandido conforme necessário. A resposta fica guardada em <code>$process</code>; o estado inicial é <code>in_review</code>.</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$process = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/processes/account_onboarding/instances" `
+  -Headers $headers `
+  -ContentType 'application/json' `
+  -Body (@{
+    data = @{
+      applicant = @{
+        full_name = 'Ana Silva'
+        country = 'BR'
+      }
+    }
+  } | ConvertTo-Json -Depth 5)
+
+$process | Format-List id, process_key, status</code></pre>
+      <p>A resposta inclui o identificador único do processo. Guarde-o em uma variável para reutilizá-lo nos próximos passos:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$processId = $process.id</code></pre>
+      <p>A criação retorna HTTP 201 e abre uma tarefa de compliance. Os dados ficam persistidos em <code>mock_sydle/data/mock_sydle.sqlite3</code> por padrão; o caminho pode ser alterado por <code>MOCK_SYDLE_DATABASE_PATH</code>.</p>
+    </section>
+
+    <section>
+      <h2>5. Consultar o processo</h2>
+      <p>Faça um GET autenticado para ver o processo recém-criado. O resultado aparece em <code>$processStatus</code> e deve mostrar o estado <code>in_review</code>:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$processStatus = Invoke-RestMethod `
+  -Uri "$baseUrl/instances/$processId" `
+  -Headers $headers
+
+$processStatus | Format-List id, process_key, status, created_at</code></pre>
+      <p>Se o resultado não aparecer, confira se o Terminal 1 ainda está rodando e se usou o mesmo <code>$processId</code>.</p>
+    </section>
+
+    <section>
+      <h2>6. Consultar a fila e decidir a tarefa</h2>
+      <p>Consulte as tarefas pendentes do papel <code>compliance_analyst</code>. A resposta é guardada em <code>$tasks</code>; depois selecionamos a tarefa vinculada ao processo criado neste tutorial:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$tasks = Invoke-RestMethod `
+  -Uri "$baseUrl/tasks?role=compliance_analyst" `
+  -Headers $headers
+$task = $tasks | Where-Object { $_.instance_id -eq $processId } | Select-Object -First 1
+
+$task | Format-List id, instance_id, role, status</code></pre>
+      <p>Agora conclua essa tarefa aprovando o cliente. A resposta deve indicar <code>completed</code>:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$completedTask = Invoke-RestMethod `
+  -Method Post `
+  -Uri "$baseUrl/tasks/$($task.id)/complete" `
+  -Headers $headers `
+  -ContentType 'application/json' `
+  -Body (@{
+    outcome = 'approved'
+    reason = 'Documentos conferidos'
+    decided_by = 'analyst@example.test'
+  } | ConvertTo-Json)
+
+$completedTask | Format-List id, status, completed_at</code></pre>
+      <p>Para rejeitar em vez de aprovar, repita a chamada trocando <code>outcome = 'approved'</code> por <code>outcome = 'rejected'</code>. Uma tarefa concluída não pode ser decidida novamente; nesse caso, a API responde HTTP 409.</p>
+    </section>
+
+    <section>
+      <h2>7. Conferir o novo estado e o histórico</h2>
+      <p>Consulte novamente o processo. Agora o estado deve ser <code>approved</code>:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$processStatus = Invoke-RestMethod `
+  -Uri "$baseUrl/instances/$processId" `
+  -Headers $headers
+$processStatus | Format-List id, status, updated_at</code></pre>
+      <p>Por fim, consulte a trilha de estados. O resultado deve mostrar pelo menos dois eventos: criação em <code>in_review</code> e transição para <code>approved</code>.</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$history = Invoke-RestMethod `
+  -Uri "$baseUrl/instances/$processId/history" `
+  -Headers $headers
+$history | Format-Table from_status, to_status, occurred_at</code></pre>
+      <p>O histórico e os estados são armazenados no SQLite, então permanecem disponíveis mesmo depois que o servidor reinicia.</p>
+    </section>
+
+    <section>
+      <h2>8. Alternativa: fazer as chamadas pelo Swagger UI</h2>
+      <p>Se preferir usar a interface no navegador, abra <a href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a>. Essa página é uma interface interativa para a mesma API; não é necessário colar nela os comandos PowerShell acima.</p>
+      <ol>
+        <li>Expanda <code>POST /auth/token</code>, clique em <strong>Try it out</strong>, preencha o corpo JSON com <code>client_id</code> e <code>client_secret</code>, depois clique em <strong>Execute</strong>.</li>
+        <li>Copie o valor de <code>access_token</code> da resposta.</li>
+        <li>Em cada endpoint protegido, clique em <strong>Try it out</strong> e informe o cabeçalho <code>Authorization</code> como <code>Bearer SEU_TOKEN</code> — incluindo a palavra <code>Bearer</code> e um espaço antes do token.</li>
+        <li>Use <code>POST /processes/account_onboarding/instances</code> com um corpo como <code>{"data":{"applicant":{"full_name":"Ana Silva","country":"BR"}}}</code>. Copie o <code>id</code> da resposta.</li>
+        <li>Substitua <code>{id}</code> nas rotas de consulta pelo identificador copiado. Consulte <code>GET /instances/{id}</code>, depois <code>GET /tasks?role=compliance_analyst</code>.</li>
+        <li>Copie o id da tarefa retornada e use <code>POST /tasks/{task_id}/complete</code> com o corpo <code>{"outcome":"approved","reason":"Documentos conferidos","decided_by":"analyst@example.test"}</code>.</li>
+        <li>Consulte de novo <code>GET /instances/{id}</code> e <code>GET /instances/{id}/history</code> para conferir o estado final e as transições.</li>
+      </ol>
+      <p class="note">Escolha um dos caminhos para fazer as chamadas: os comandos PowerShell das seções 3–7 ou a interface Swagger descrita aqui. Em ambos os casos, mantenha o servidor do Terminal 1 em execução.</p>
+    </section>
+
+    <section>
+      <h2>9. Simular falhas</h2>
+      <p>Configure a falha global ao iniciar o servidor ou substitua-a em uma chamada autenticada com o cabeçalho <code>X-Mock-Failure</code>. Os modos são:</p>
+      <ul>
+        <li><code>http_500</code>: devolve HTTP 500 simulado.</li>
+        <li><code>latency</code>: adiciona atraso assíncrono configurado.</li>
+        <li><code>expired_token</code>: simula uma resposta 401 por token expirado.</li>
+        <li><code>none</code>: não injeta falha.</li>
+      </ul>
+      <p>Exemplo em PowerShell para uma chamada individual:</p>
+      <p class="where">Execute no Terminal 2 do VS Code (PowerShell):</p>
+      <pre><code>$faultHeaders = @{
+  Authorization = $headers.Authorization
+  'X-Mock-Failure' = 'http_500'
+}
+Invoke-RestMethod -Uri "$baseUrl/tasks" -Headers $faultHeaders</code></pre>
+      <p>Para configurar uma falha global, interrompa o servidor no Terminal 1 com <kbd>Ctrl</kbd>+<kbd>C</kbd>, defina as variáveis nesse mesmo terminal e inicie o servidor novamente:</p>
+      <p class="where">Execute no Terminal 1 do VS Code (PowerShell):</p>
+      <pre><code>$env:MOCK_SYDLE_FAILURE_MODE = 'latency'
+$env:MOCK_SYDLE_FAILURE_LATENCY_SECONDS = '3'
+python -m uvicorn mock_sydle.main:app --reload</code></pre>
+      <p>Os modos globais aceitos são <code>none</code>, <code>http_500</code>, <code>latency</code> e <code>expired_token</code>. Também é possível configurar <code>MOCK_SYDLE_TOKEN_TTL_SECONDS</code>. As variáveis do PowerShell valem para o Terminal 1 atual; uma chamada pode definir <code>X-Mock-Failure: none</code> para desativar a falha global somente nela.</p>
+    </section>
+
+    <section>
+      <h2>10. Receber webhooks</h2>
+      <p>Configure uma ou mais URLs HTTP(S) em <code>MOCK_SYDLE_WEBHOOK_URLS</code>, separadas por vírgula, antes de iniciar o servidor. Para cada criação ou mudança de estado, o mock envia um POST contendo o nome do evento, o identificador do processo, o estado e a data. O payload não inclui dados pessoais do solicitante.</p>
+      <p>Falhas de entrega não desfazem a transição já persistida: ficam registradas no histórico do evento, junto com o código HTTP ou tipo de erro. O mock não repete entregas automaticamente.</p>
+      <p class="note">Use somente endpoints locais ou de teste confiáveis; o servidor fará chamadas de rede para cada URL configurada.</p>
+    </section>
+
+    <section>
+      <h2>11. Testes e próximos passos</h2>
+      <p>Rode a suíte completa com <code>python -m pytest</code>. Os testes cobrem autenticação, expiração, transições, persistência entre reinicializações, falhas e webhooks sem depender de serviços externos.</p>
+      <p>A próxima etapa do projeto adiciona os serviços mockados de sanções/PEP e câmbio. Consulte o <a href="../../ROADMAP.md">roadmap</a> e o <a href="../../README.md">README</a>.</p>
+      <footer><a href="./tutorial-inicial.html">Tutorial inicial</a></footer>
+    </section>
+  </main>
+</body>
+</html>

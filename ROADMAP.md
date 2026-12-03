@@ -47,7 +47,7 @@ onboarding-kyc/
 
 ---
 
-## Fase 1 — Setup e domínio (1 dia)
+## Fase 1 — Setup e domínio
 - [x] Criar o repositório e o projeto com `uv`; configurar `ruff`, `pytest` e pre-commit
 - [x] Modelos pydantic: `Applicant`, `Document`, `RiskAssessment`, `ComplianceDecision`
 - [x] `countries.yaml`: documentos aceitos, risco do país, moeda e idade mínima
@@ -55,14 +55,14 @@ onboarding-kyc/
 
 **Entrega:** projeto rodando `pytest` com os modelos validados.
 
-## Fase 2 — Mock do Sydle One (1–2 dias)
-- [ ] `POST /auth/token` (token com expiração)
-- [ ] `POST /processes/account_onboarding/instances`
-- [ ] `GET /instances/{id}` e `GET /instances/{id}/history`
-- [ ] `GET /tasks?role=compliance_analyst` e `POST /tasks/{id}/complete`
-- [ ] Máquina de estados do processo, persistida em SQLite
-- [ ] Simulação de falhas configurável: erros 500, latência e token expirado
-- [ ] Webhooks avisando cada mudança de estado
+## Fase 2 — Mock do Sydle One
+- [x] `POST /auth/token` (token com expiração)
+- [x] `POST /processes/account_onboarding/instances`
+- [x] `GET /instances/{id}` e `GET /instances/{id}/history`
+- [x] `GET /tasks?role=compliance_analyst` e `POST /tasks/{id}/complete`
+- [x] Máquina de estados do processo, persistida em SQLite
+- [x] Simulação de falhas configurável: erros 500, latência e token expirado
+- [x] Webhooks avisando cada mudança de estado
 
 **Entrega:** mock subindo com `uvicorn` e documentação no `/docs`.
 
