@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial passo a passo dos testes e da execução com Docker Compose na Fase 6.">
+  <title>Tutorial Fase 6 | Testes e Docker Compose</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 6 — Testes e Docker Compose</h1>
+    <p>Valide as regras de risco, suba os serviços mock e execute a CLI em containers.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que este tutorial vai fazer</h2>
+      <p>Você vai iniciar o mock Sydle e os serviços auxiliares com Docker Compose, enviar uma solicitação usando a CLI em um container temporário, acompanhar a revisão e executar os testes do projeto.</p>
+      <p>Todos os blocos de comando são para o <strong>PowerShell integrado do VS Code</strong>, a partir da pasta raiz do repositório. Use o botão <strong>Copiar</strong> no canto da janela para copiar o comando; ele copia somente o conteúdo do bloco.</p>
+      <p>Antes de começar, instale o <a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop para Windows</a> e abra o aplicativo. Aguarde até que o mecanismo Docker esteja em execução. Docker Desktop e Docker Compose são ferramentas do sistema, <strong>não</strong> pacotes Python; por isso, eles não são instalados por <code>pip install -r requirements.txt</code>.</p>
+      <p>Depois da instalação, feche e reabra o terminal do VS Code para atualizar o <code>PATH</code>. Confirme que os dois comandos são reconhecidos:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker --version
+docker compose version</code></pre>
+      <p>O primeiro deve imprimir uma versão do Docker e o segundo uma versão do Compose v2. Se aparecer “docker não é reconhecido”, verifique se o Docker Desktop foi instalado e iniciado; feche e reabra o PowerShell ou o VS Code. Isso não é corrigido instalando dependências Python.</p>
+      <p class="note">Use somente os dados sintéticos do projeto. Credenciais e serviços deste Compose são demonstrativos, não de produção.</p>
+    </section>
+
+    <section>
+      <h2>2. Construir a imagem e iniciar os serviços</h2>
+      <p>Abra <strong>Terminal → Novo Terminal</strong> no VS Code. Confirme que o terminal está na raiz do repositório e execute:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker compose up --build -d</code></pre>
+      <p>O Compose constrói a imagem e inicia o mock Sydle e o serviço de screening/câmbio. A aplicação é uma CLI, por isso ela não fica executando sem uma ação: cada comando abaixo cria um container temporário.</p>
+      <p>Confira se os serviços estão ativos e saudáveis:</p>
+      <pre><code>docker compose ps</code></pre>
+      <p>Os campos <code>STATUS</code> devem indicar <code>healthy</code> depois da inicialização. Se aparecer <code>starting</code>, aguarde alguns segundos e consulte novamente.</p>
+    </section>
+
+    <section>
+      <h2>3. Verificar os serviços no navegador/PowerShell</h2>
+      <p>As APIs ficam disponíveis na máquina local: Sydle mock em <code>localhost:8000</code> e serviços auxiliares em <code>localhost:8001</code>. Consulte os endpoints de saúde pelo PowerShell:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8001/health</code></pre>
+      <p>Ambas as respostas devem conter <code>status: ok</code>. Para explorar os contratos demonstrativos, abra <a href="http://localhost:8000/docs">a documentação do mock Sydle</a> ou <a href="http://localhost:8001/docs">a documentação dos serviços auxiliares</a>.</p>
+    </section>
+
+    <section>
+      <h2>4. Enviar o exemplo pela CLI em container</h2>
+      <p>O arquivo fictício <code>application.json</code> já está incluído na imagem. Este exemplo marca o solicitante como PEP, então o resultado esperado é uma revisão manual. Gere uma chave nova para cada solicitação:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>$requestKey = "tutorial-fase6-" + (Get-Date -Format "yyyyMMddHHmmss")
+docker compose run --rm app onboard submit --input /app/application.json --idempotency-key $requestKey</code></pre>
+      <p>O comando imprime o ID do processo e o estado atual. Copie o ID e guarde-o em uma variável no mesmo terminal:</p>
+      <p class="where">Substitua o texto pelo ID impresso no passo anterior:</p>
+      <pre><code>$processId = "COLE_AQUI_O_ID_DO_PROCESSO"
+docker compose run --rm app onboard status $processId</code></pre>
+      <p>O comando <code>docker compose run --rm app</code> usa a rede interna do Compose para acessar os dois serviços e remove o container da CLI ao terminar. Os dados do processo permanecem no banco do mock.</p>
+    </section>
+
+    <section>
+      <h2>5. Consultar a fila e decidir</h2>
+      <p>Como o exemplo está marcado como PEP, deve haver uma tarefa pendente. Consulte a fila e copie o identificador da tarefa:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker compose run --rm app compliance queue</code></pre>
+      <p>Use o ID da tarefa para registrar uma decisão de demonstração:</p>
+      <p class="where">Substitua o texto pelo ID da tarefa:</p>
+      <pre><code>$taskId = "COLE_AQUI_O_ID_DA_TAREFA"
+docker compose run --rm app compliance decide $taskId `
+  --decision approved `
+  --reason "Documentos conferidos" `
+  --decided-by "analyst-001"</code></pre>
+      <p>Consulte o processo novamente. O estado deve ser <code>approved</code>:</p>
+      <pre><code>docker compose run --rm app onboard status $processId</code></pre>
+    </section>
+
+    <section>
+      <h2>6. Executar os testes e as verificações</h2>
+      <p>Os testes cobrem cada fator de risco, os clientes HTTP com respostas simuladas por <code>respx</code> e o fluxo completo usando os dois apps mock. Para executá-los localmente, ative o ambiente virtual e rode:</p>
+      <p class="where">Execute no PowerShell, na raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m pytest
+python -m ruff check .
+python -m ruff format --check .</code></pre>
+      <p>Se ainda não instalou as dependências de desenvolvimento, siga primeiro a seção de instalação do <a href="../../README.md">README</a>.</p>
+    </section>
+
+    <section>
+      <h2>7. Parar os serviços</h2>
+      <p>Quando terminar, encerre os serviços:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker compose down</code></pre>
+      <p>Esse comando preserva o volume de dados SQLite. Para apagar também os processos de demonstração armazenados, use <code>docker compose down --volumes</code>; essa remoção é irreversível para os dados do mock.</p>
+    </section>
+
+    <section>
+      <h2>8. Sobre conectar ao Sydle real</h2>
+      <p>O mock tem contratos ilustrativos. Trocar a URL não basta para falar com um ambiente Sydle real: é necessário implementar um adaptador para a API oficialmente documentada, mapear respostas para os modelos internos e configurar credenciais autorizadas. Não reutilize dados ou segredos reais nos exemplos.</p>
+      <p>Consulte no README a seção <strong>Preparar a troca pelo Sydle real</strong> para os passos e limites da integração.</p>
+    </section>
+
+    <footer>
+      <p>Este projeto é uma demonstração educacional, não uma solução de compliance pronta para produção. Veja também o <a href="../../README.md">README</a> e os tutoriais das <a href="tutorial-fase-4.html">regras de risco</a> e da <a href="tutorial-fase-5.html">CLI de compliance</a>.</p>
+    </footer>
+  </main>
+  <script>
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code.innerText);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = code.innerText;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard unavailable");
+          }
+          label.textContent = "Copiado!";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+        } catch {
+          label.textContent = "Falha ao copiar";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 2000);
+        }
+      });
+      pre.appendChild(button);
+    });
+  </script>
+</body>
+</html>

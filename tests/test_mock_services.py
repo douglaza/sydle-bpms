@@ -2,6 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mock_services import fx
+from mock_services.config import MockServicesSettings
+from mock_services.main import create_app as create_mock_services_app
 from mock_sydle.config import MockSettings
 from mock_sydle.main import create_app
 
@@ -31,6 +33,19 @@ def test_screening_finds_exact_sanctions_entry(client):
     assert result["matches"][0]["match_id"] == "MOCK-SAN-001"
     assert result["matches"][0]["category"] == "sanctions"
     assert result["matches"][0]["score"] == 100
+
+
+def test_standalone_mock_services_app_exposes_health_and_screening():
+    app = create_mock_services_app(MockServicesSettings())
+    with TestClient(app) as standalone_client:
+        assert standalone_client.get("/health").json() == {"status": "ok"}
+        response = standalone_client.post(
+            "/screening",
+            json={"full_name": "Jordan Sample Person"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["matches"][0]["category"] == "pep"
 
 
 def test_screening_finds_approximate_name(client):

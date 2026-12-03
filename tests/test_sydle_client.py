@@ -3,6 +3,7 @@ import asyncio
 import httpx
 import respx
 
+from app.clients.mock_services import MockFxClient, MockScreeningClient
 from app.clients.sydle import MockSydleClient
 
 
@@ -102,3 +103,59 @@ def test_mock_sydle_client_retries_transient_server_errors_with_tenacity():
 
     assert instance.id == "instance-001"
     assert instance_route.call_count == 3
+
+
+@respx.mock
+def test_mock_auxiliary_clients_call_their_separate_service_base_url():
+    screening_route = respx.post("https://services.test/screening").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "query": "Jordan Sample Person",
+                "matched": True,
+                "matches": [
+                    {
+                        "match_id": "MOCK-PEP-001",
+                        "full_name": "Jordan Sample Person",
+                        "category": "pep",
+                        "country": "US",
+                        "score": 100,
+                    }
+                ],
+            },
+        )
+    )
+    fx_route = respx.post("https://services.test/fx/convert").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "amount": 100,
+                "from_currency": "USD",
+                "to_currency": "BRL",
+                "converted_amount": 520,
+                "base_exchange_rate": 5.2,
+                "exchange_rate": 5.2,
+                "variation_percent": 0,
+                "rate_source": "mock_fixed",
+            },
+        )
+    )
+
+    async def run_clients():
+        async with httpx.AsyncClient() as http_client:
+            screening = await MockScreeningClient(
+                "https://services.test",
+                http_client,
+            ).screen("Jordan Sample Person")
+            conversion = await MockFxClient(
+                "https://services.test",
+                http_client,
+            ).convert(100, "USD", "BRL")
+            return screening, conversion
+
+    screening_result, conversion_result = asyncio.run(run_clients())
+
+    assert screening_result.matched is True
+    assert screening_route.calls[0].request.url.host == "services.test"
+    assert fx_route.calls[0].request.url.host == "services.test"
+    assert conversion_result.converted_amount == 520

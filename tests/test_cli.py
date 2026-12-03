@@ -13,6 +13,20 @@ from mock_sydle.schemas import InstanceResponse, ProcessStatus, TaskResponse, Ta
 runner = CliRunner()
 
 
+def test_mock_services_url_can_be_configured_separately(monkeypatch):
+    monkeypatch.setenv("SYDLE_BASE_URL", "http://sydle.test")
+    monkeypatch.setenv("MOCK_SERVICES_BASE_URL", "http://services.test")
+
+    assert cli._mock_services_base_url() == "http://services.test"
+
+
+def test_mock_services_url_defaults_to_sydle_url(monkeypatch):
+    monkeypatch.setenv("SYDLE_BASE_URL", "http://sydle.test")
+    monkeypatch.delenv("MOCK_SERVICES_BASE_URL", raising=False)
+
+    assert cli._mock_services_base_url() == "http://sydle.test"
+
+
 def make_task(*, status=TaskStatus.PENDING, created_at=None):
     return TaskResponse(
         id="task-001",

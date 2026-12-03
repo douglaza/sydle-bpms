@@ -12,7 +12,7 @@ import typer
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.clients.mock_services import MockFxClient, MockScreeningClient, MockServicesAPIError
-from app.clients.sydle import MockSydleClient, SydleAPIError
+from app.clients.sydle import MockSydleClient, SydleAPIError, SydleClient
 from app.domain.models import Applicant, ComplianceDecision, DecisionStatus, Document
 from app.services.onboarding import OnboardingInputError, OnboardingService
 from mock_sydle.schemas import COMPLIANCE_ROLE, InstanceResponse, TaskResponse, TaskStatus
@@ -45,6 +45,11 @@ def _client_settings() -> tuple[str, str, str]:
     )
 
 
+def _mock_services_base_url() -> str:
+    sydle_base_url, _, _ = _client_settings()
+    return os.getenv("MOCK_SERVICES_BASE_URL", sydle_base_url)
+
+
 def _validation_summary(error: ValidationError) -> str:
     issues = []
     for issue in error.errors(include_input=False):
@@ -75,7 +80,7 @@ def _run(command) -> None:
         _report_error(_validation_summary(error))
 
 
-def _new_sydle_client(http_client: httpx.AsyncClient) -> MockSydleClient:
+def _new_sydle_client(http_client: httpx.AsyncClient) -> SydleClient:
     base_url, client_id, client_secret = _client_settings()
     return MockSydleClient(
         base_url,
@@ -129,12 +134,12 @@ def onboard_submit(
 
 
 async def _submit(payload: SubmitPayload, idempotency_key: str) -> None:
-    base_url, _, _ = _client_settings()
+    services_base_url = _mock_services_base_url()
     async with httpx.AsyncClient(timeout=10) as http_client:
         service = OnboardingService(
             sydle_client=_new_sydle_client(http_client),
-            screening_client=MockScreeningClient(base_url, http_client),
-            fx_client=MockFxClient(base_url, http_client),
+            screening_client=MockScreeningClient(services_base_url, http_client),
+            fx_client=MockFxClient(services_base_url, http_client),
         )
         result = await service.submit(
             payload.applicant,
@@ -234,7 +239,7 @@ def compliance_decide(
 
 
 async def _report_completed_task(
-    client: MockSydleClient,
+    client: SydleClient,
     tasks: list[TaskResponse],
     task_id: str,
     requested_decision: str,

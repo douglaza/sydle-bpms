@@ -1,0 +1,86 @@
+x-onboarding-image: &onboarding-image
+  image: onboarding-kyc:local
+  build:
+    context: .
+
+services:
+  mock-sydle:
+    <<: *onboarding-image
+    command:
+      - python
+      - -m
+      - uvicorn
+      - mock_sydle.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+    environment:
+      MOCK_SYDLE_CLIENT_ID: demo-client
+      MOCK_SYDLE_CLIENT_SECRET: demo-secret
+      MOCK_SYDLE_DATABASE_PATH: /data/mock_sydle.sqlite3
+      MOCK_SYDLE_TOKEN_TTL_SECONDS: "3600"
+    ports:
+      - "8000:8000"
+    volumes:
+      - mock_sydle_data:/data
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  mock-services:
+    <<: *onboarding-image
+    command:
+      - python
+      - -m
+      - uvicorn
+      - mock_services.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8001"
+    environment:
+      MOCK_FX_MAX_VARIATION_PERCENT: "0"
+    ports:
+      - "8001:8001"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  app:
+    <<: *onboarding-image
+    profiles:
+      - cli
+    entrypoint:
+      - python
+      - -m
+      - app.cli
+    environment:
+      SYDLE_BASE_URL: http://mock-sydle:8000
+      MOCK_SERVICES_BASE_URL: http://mock-services:8001
+      MOCK_SYDLE_CLIENT_ID: demo-client
+      MOCK_SYDLE_CLIENT_SECRET: demo-secret
+    depends_on:
+      mock-sydle:
+        condition: service_healthy
+      mock-services:
+        condition: service_healthy
+
+volumes:
+  mock_sydle_data:

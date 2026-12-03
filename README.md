@@ -46,9 +46,61 @@ python -m pip install -e .
 
 O arquivo de dados fictícios [application.json](application.json) já vem no repositório e pode ser passado com `--input`; não é necessário criá-lo manualmente. Consulte os comandos com `onboard --help` e `compliance --help`. O [tutorial didático da Fase 5](data/tutorials/tutorial-fase-5.html) ensina a submeter um processo, localizar a tarefa e concluir a revisão.
 
+## Fase 6 — Testes, Docker Compose e integração real
+
+As regras de risco têm testes unitários, os clientes HTTP têm testes de integração com `respx` e o fluxo de onboarding é exercitado contra os mocks Sydle e auxiliares. Execute os testes e as verificações locais com os comandos da seção abaixo.
+
+### Executar com Docker Compose
+
+Docker Desktop é um pré-requisito opcional do sistema — não é uma dependência Python e não deve ser instalado com `pip`. No Windows, instale o [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), abra o aplicativo e aguarde o mecanismo Docker iniciar. Depois, feche e reabra o terminal do VS Code e confirme que o CLI e o Compose v2 estão disponíveis:
+
+```powershell
+docker --version
+docker compose version
+```
+
+Se o PowerShell disser que `docker` não é reconhecido, o Docker Desktop/CLI ainda não foi instalado corretamente ou o terminal não recarregou o `PATH`. Instalar pacotes de `requirements.txt` não corrige esse erro. Quando os dois comandos acima funcionarem, suba os serviços mock a partir da raiz do projeto:
+
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+O mock Sydle fica em `http://localhost:8000` e o serviço de screening/câmbio em `http://localhost:8001`. A CLI é executada sob demanda; cada comando cria um container temporário e usa os dois serviços pela rede interna do Compose:
+
+```powershell
+docker compose run --rm app onboard submit --input /app/application.json --idempotency-key demo-docker-001
+docker compose run --rm app compliance queue
+```
+
+Para consultar ou decidir um processo, substitua os IDs pelos valores impressos nos comandos anteriores:
+
+```powershell
+docker compose run --rm app onboard status ID_DO_PROCESSO
+docker compose run --rm app compliance decide ID_DA_TAREFA --decision approved --reason "Documentos conferidos" --decided-by "analyst-001"
+```
+
+O banco SQLite do mock Sydle é mantido no volume `mock_sydle_data`. `docker compose down` encerra os serviços sem apagar esse volume. Os dados e credenciais do Compose são apenas para demonstração; não os use em produção.
+
+### Preparar a troca pelo Sydle real
+
+O projeto oferece o protocolo `SydleClient` e usa `MockSydleClient` como implementação demonstrativa. **Alterar apenas `SYDLE_BASE_URL` não conecta ao Sydle real**: autenticação, endpoints, payloads, estados e respostas do mock são contratos fictícios, não uma especificação oficial.
+
+Antes de implementar a integração real:
+
+1. Obtenha com a equipe responsável a documentação e as credenciais de uma API Sydle autorizada para o ambiente desejado. Confirme autenticação, criação e consulta de processos, tarefas, idempotência, limites, erros e webhooks.
+2. Crie um adaptador `RealSydleClient` que implemente o protocolo `SydleClient`, converta os contratos oficiais para os modelos internos e não dependa dos schemas do mock onde eles divergirem.
+3. Injete essa implementação no ponto de composição da CLI (`_new_sydle_client` em `app/cli.py`). Mantenha os clientes de screening/câmbio separados; substitua-os também se os serviços auxiliares reais forem adotados.
+4. Configure URL e segredos por variáveis de ambiente/gerenciador de segredos, com credenciais de menor privilégio. Não coloque tokens, segredos ou dados pessoais no código ou nos arquivos de exemplo.
+5. Adicione testes de contrato com respostas sanitizadas e testes de integração autorizados em ambiente não produtivo antes de habilitar a implementação.
+
+O cliente Sydle real não faz parte deste repositório porque os contratos oficiais e as credenciais do ambiente não foram fornecidos. O [tutorial didático da Fase 6](data/tutorials/tutorial-fase-6.html) detalha os testes, o Compose e o caminho de integração.
+
 ## Requisitos
 
 - Python 3.12
+- `requirements.txt` lista as dependências Python instaladas via `pip`.
+- Docker Desktop com Docker Compose v2 é opcional e necessário somente para os comandos de container; instale-o separadamente seguindo as instruções acima.
 
 ## Instalação com pip (recomendado)
 

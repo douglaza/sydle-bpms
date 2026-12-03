@@ -39,6 +39,9 @@ pythonpath = ["."]
 [tool.setuptools.packages.find]
 include = ["app*", "mock_services*", "mock_sydle*"]
 
+[tool.setuptools.package-data]
+mock_services = ["data/*.json"]
+
 [tool.ruff]
 target-version = "py312"
 line-length = 100

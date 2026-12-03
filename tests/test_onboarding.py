@@ -9,6 +9,8 @@ from app.clients.mock_services import MockFxClient, MockScreeningClient
 from app.clients.sydle import MockSydleClient
 from app.domain.models import Applicant, DecisionStatus, Document, RiskLevel
 from app.services.onboarding import OnboardingInputError, OnboardingService
+from mock_services.config import MockServicesSettings
+from mock_services.main import create_app as create_mock_services_app
 from mock_sydle.config import MockSettings
 from mock_sydle.database import initialize_database
 from mock_sydle.main import create_app
@@ -55,34 +57,40 @@ def run_onboarding(tmp_path, applicant, documents, key, *, caplog=None):
         failure_latency_seconds=0,
     )
     api = create_app(settings)
+    services_api = create_mock_services_app(MockServicesSettings())
     initialize_database(settings.database_path)
 
     async def run():
-        transport = httpx.ASGITransport(app=api)
+        sydle_transport = httpx.ASGITransport(app=api)
+        services_transport = httpx.ASGITransport(app=services_api)
         async with httpx.AsyncClient(
-            transport=transport,
+            transport=sydle_transport,
             base_url="http://mock.test",
         ) as http_client:
-            sydle_client = MockSydleClient(
-                "",
-                settings.client_id,
-                settings.client_secret,
-                http_client=http_client,
-                retry_initial_delay=0,
-            )
-            service = OnboardingService(
-                sydle_client,
-                MockScreeningClient("", http_client),
-                MockFxClient("", http_client),
-            )
-            first = await service.submit(
-                applicant,
-                documents,
-                idempotency_key=key,
-            )
-            history = await sydle_client.get_history(first.instance.id)
-            pending_tasks = await sydle_client.get_tasks(role="compliance_analyst")
-            return service, sydle_client, first, history, pending_tasks
+            async with httpx.AsyncClient(
+                transport=services_transport,
+                base_url="http://services.test",
+            ) as services_http_client:
+                sydle_client = MockSydleClient(
+                    "",
+                    settings.client_id,
+                    settings.client_secret,
+                    http_client=http_client,
+                    retry_initial_delay=0,
+                )
+                service = OnboardingService(
+                    sydle_client,
+                    MockScreeningClient("", services_http_client),
+                    MockFxClient("", services_http_client),
+                )
+                first = await service.submit(
+                    applicant,
+                    documents,
+                    idempotency_key=key,
+                )
+                history = await sydle_client.get_history(first.instance.id)
+                pending_tasks = await sydle_client.get_tasks(role="compliance_analyst")
+                return service, sydle_client, first, history, pending_tasks
 
     if caplog is not None:
         with caplog.at_level(logging.INFO, logger="app.services.onboarding"):

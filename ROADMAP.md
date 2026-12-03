@@ -90,10 +90,10 @@ onboarding-kyc/
 **Entrega:** comandos de terminal para operar onboarding e compliance e alertar tarefas acima do prazo. O painel Streamlit continua opcional.
 
 ## Fase 6 — Qualidade e entrega (1 dia)
-- [ ] Testes unitários de cada regra de risco
-- [ ] Testes de integração com `respx` e testes de ponta a ponta contra o mock
-- [ ] `docker-compose.yml` subindo o mock, os serviços auxiliares e a aplicação
-- [ ] README com instruções de execução e o guia para trocar o mock pelo Sydle real
+- [x] Testes unitários de cada regra de risco
+- [x] Testes de integração com `respx` e testes de ponta a ponta contra o mock
+- [x] `docker-compose.yml` para mock, serviços auxiliares e execução sob demanda da aplicação CLI
+- [x] README com instruções de execução e o guia para trocar o mock pelo Sydle real
 
 ---
 
