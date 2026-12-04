@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial de CI, publicação de imagens e preparação do deploy com GitHub Actions.">
+  <title>Tutorial Fase 8 | CI/CD com GitHub Actions</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .warning { border-left-color: #c17b00; background: #fff8e6; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 8 — CI/CD com GitHub Actions</h1>
+    <p>Validar alterações, publicar imagens e preparar o deploy de demonstração.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que foi automatizado</h2>
+      <p>O workflow <code>.github/workflows/ci.yml</code> executa em cada push e pull request. Ele usa Python 3.12 e o lockfile <code>uv.lock</code>, verifica formatação e lint, audita dependências, constrói e inicia os serviços pelo Docker Compose, verifica as imagens com Trivy e executa os testes unitários, de integração e Playwright.</p>
+      <p>O relatório de cobertura e o XML do pytest são publicados como artefatos. Se um teste de navegador falhar, capturas Playwright também são anexadas à execução.</p>
+      <p class="note">A execução do GitHub Actions começa depois que este workflow estiver no repositório. Os comandos abaixo permitem conferir os mesmos verificadores localmente.</p>
+    </section>
+
+    <section>
+      <h2>2. Rodar as verificações na máquina local</h2>
+      <p>Na raiz do projeto, instale os requisitos com pip. O navegador Playwright precisa ser baixado uma vez. Docker Desktop deve estar aberto para subir os serviços da etapa de CI.</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m ruff check .
+python -m ruff format --check .
+python -m pip_audit --local --skip-editable
+docker compose up -d --build --wait --wait-timeout 120
+python -m pytest --cov=app --cov=mock_sydle --cov=mock_services --cov-report=xml --screenshot=only-on-failure --output=test-results
+docker compose down</code></pre>
+      <p>Se o comando de auditoria não estiver disponível no ambiente, confirme que instalou o <code>requirements.txt</code> atualizado. Para executar os testes sem o Docker, use <code>python -m pytest</code>; os testes Playwright iniciam mocks isolados.</p>
+    </section>
+
+    <section>
+      <h2>3. Conferir a execução no GitHub</h2>
+      <ol>
+        <li>Envie uma branch ou abra um pull request.</li>
+        <li>No repositório, abra a aba <strong>Actions</strong> e selecione a execução <strong>CI</strong>.</li>
+        <li>Confirme o job <strong>lint, tests and image scans</strong>. Abra a execução para consultar os passos e a causa de uma eventual falha.</li>
+        <li>Em <strong>Artifacts</strong>, baixe <code>test-reports</code>; se o navegador falhar, baixe também <code>playwright-failure-screenshots</code>.</li>
+      </ol>
+      <p>Na branch <code>main</code>, somente depois da CI verde, o workflow publica três imagens no GitHub Container Registry (GHCR): web, mock Sydle e serviços auxiliares. Cada imagem recebe as tags <code>sha-&lt;commit&gt;</code> e <code>latest</code>.</p>
+      <p>O badge do README mostra o estado mais recente do workflow de CI.</p>
+    </section>
+
+    <section>
+      <h2>4. Exigir CI verde para integrar na main</h2>
+      <p>O workflow não pode alterar as regras administrativas do repositório. Um administrador precisa configurar a proteção manualmente:</p>
+      <ol>
+        <li>Abra <strong>Settings → Rules → Rulesets</strong> (ou a seção de regras de branch disponível no GitHub).</li>
+        <li>Crie uma regra direcionada à branch <code>main</code>.</li>
+        <li>Ative a exigência de checks de status e selecione <strong>lint, tests and image scans</strong>.</li>
+        <li>Salve a regra e confirme que um pull request sem CI verde não pode ser integrado.</li>
+      </ol>
+    </section>
+
+    <section>
+      <h2>5. Imagens no GHCR</h2>
+      <p>O job de publicação usa o <code>GITHUB_TOKEN</code> com permissão restrita a pacotes. Não é necessário criar nem copiar um token pessoal. Os nomes publicados são:</p>
+      <ul>
+        <li><code>ghcr.io/douglaza/sydle-bpms-web</code></li>
+        <li><code>ghcr.io/douglaza/sydle-bpms-mock-sydle</code></li>
+        <li><code>ghcr.io/douglaza/sydle-bpms-mock-services</code></li>
+      </ul>
+      <p>O pipeline roda <code>pip-audit</code> nas dependências Python e Trivy nas imagens locais. Vulnerabilidades altas/críticas detectadas pelo Trivy bloqueiam a publicação. O GHCR pode deixar os pacotes privados por padrão; configure a visibilidade e as permissões conforme a política do repositório.</p>
+    </section>
+
+    <section>
+      <h2>6. Deploy: etapa que depende da escolha do provedor</h2>
+      <p class="note warning">Ainda não foi escolhido Render, Railway ou Fly.io. Por isso, o deploy fica desativado: a variável <code>DEMO_DEPLOY_ENABLED</code> não deve ser definida até existir um endpoint de deploy configurado. A CI e a publicação das imagens funcionam independentemente dessa escolha.</p>
+      <p>Quando o provedor for definido, o mantenedor deverá criar o ambiente <code>demo</code> em <strong>Settings → Environments</strong> e configurá-lo para a branch <code>main</code>. Adicione as seguintes variáveis do ambiente:</p>
+      <ul>
+        <li><code>DEMO_DEPLOY_ENABLED</code> = <code>true</code>;</li>
+        <li><code>DEMO_API_URL</code> = URL pública da API web;</li>
+        <li><code>DEMO_SYDLE_URL</code> = URL pública do mock Sydle;</li>
+        <li><code>DEMO_SERVICES_URL</code> = URL pública dos serviços auxiliares.</li>
+      </ul>
+      <p>Adicione estes <strong>secrets</strong> ao mesmo ambiente:</p>
+      <ul>
+        <li><code>DEMO_DEPLOY_HOOK_URL</code> = hook seguro do provedor;</li>
+        <li><code>DEMO_APPLICANT_USERNAME</code> e <code>DEMO_APPLICANT_PASSWORD</code> = credenciais do perfil de solicitante para o smoke test.</li>
+      </ul>
+      <p>O hook precisa aceitar um POST JSON com <code>{"image_tag":"sha-&lt;commit&gt;"}</code> e implantar essa tag nas três imagens. Depois do deploy, <code>scripts/smoke_test.py</code> espera que API e mocks respondam em <code>/health</code> e submete o cenário de baixo risco, verificando aprovação automática. O job falha se algum serviço ou o cenário não funcionar.</p>
+    </section>
+
+    <section>
+      <h2>7. Disparo e rollback manual</h2>
+      <p>Com o ambiente <code>demo</code> configurado e habilitado, um push à <code>main</code> dispara o deploy após a conclusão bem-sucedida do workflow <strong>CI</strong>. Também é possível abrir <strong>Actions → Deploy demo → Run workflow</strong> e informar uma tag de imagem.</p>
+      <p>Para solicitar rollback, informe a tag <code>sha-&lt;commit-anterior&gt;</code>. Isso só funciona se o hook do provedor usar a tag recebida para redeploy das imagens anteriores. O mecanismo interno de rollback depende do provedor ainda não escolhido; não habilite o ambiente antes de confirmar esse contrato.</p>
+    </section>
+
+    <section>
+      <h2>8. Segurança e limites</h2>
+      <ul>
+        <li>Nunca salve tokens, URLs secretas de hooks ou senhas no YAML, no tutorial ou no código. Use os secrets do ambiente GitHub.</li>
+        <li>As senhas de demonstração e o HTTP Basic da aplicação não são adequados para produção.</li>
+        <li>O cenário de smoke test usa exclusivamente dados fictícios.</li>
+        <li>A Fase 8.4, integração manual com Sydle real, continua futura e não faz parte deste tutorial.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <p>Consulte também o <a href="../../README.md">README</a>, o <a href="../../ROADMAP.md">roadmap</a> e o <a href="../../CONTEXT.md">contexto completo</a>.</p>
+    </footer>
+  </main>
+  <script>
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code.innerText);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = code.innerText;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard unavailable");
+          }
+          label.textContent = "Copiado!";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+        } catch {
+          label.textContent = "Falha ao copiar";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 2000);
+        }
+      });
+      pre.appendChild(button);
+    });
+  </script>
+</body>
+</html>

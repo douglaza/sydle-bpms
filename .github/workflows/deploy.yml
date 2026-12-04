@@ -1,0 +1,80 @@
+name: Deploy demo
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Image tag to deploy (use an earlier sha-<commit> tag to roll back)
+        required: false
+        default: latest
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy demo and run smoke test
+    if: >-
+      vars.DEMO_DEPLOY_ENABLED == 'true' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: demo
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Check out the tested revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Select image tag
+        id: image-tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+          REQUESTED_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            tag="sha-${TESTED_SHA}"
+          else
+            tag="${REQUESTED_TAG:-latest}"
+          fi
+          if [[ ! "$tag" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid container image tag." >&2
+            exit 1
+          fi
+          echo "value=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger provider deployment hook
+        env:
+          DEMO_DEPLOY_HOOK_URL: ${{ secrets.DEMO_DEPLOY_HOOK_URL }}
+          IMAGE_TAG: ${{ steps.image-tag.outputs.value }}
+        run: |
+          if [[ -z "$DEMO_DEPLOY_HOOK_URL" ]]; then
+            echo "Configure DEMO_DEPLOY_HOOK_URL in the GitHub demo environment after choosing a provider." >&2
+            exit 1
+          fi
+          payload="$(python -c 'import json, os; print(json.dumps({"image_tag": os.environ["IMAGE_TAG"]}))')"
+          curl --fail --silent --show-error --retry 4 --retry-delay 5 \
+            --header "Content-Type: application/json" \
+            --data "$payload" \
+            "$DEMO_DEPLOY_HOOK_URL"
+
+      - name: Smoke test deployed API and mocks
+        env:
+          DEMO_API_URL: ${{ vars.DEMO_API_URL }}
+          DEMO_SYDLE_URL: ${{ vars.DEMO_SYDLE_URL }}
+          DEMO_SERVICES_URL: ${{ vars.DEMO_SERVICES_URL }}
+          DEMO_APPLICANT_USERNAME: ${{ secrets.DEMO_APPLICANT_USERNAME }}
+          DEMO_APPLICANT_PASSWORD: ${{ secrets.DEMO_APPLICANT_PASSWORD }}
+        run: python scripts/smoke_test.py

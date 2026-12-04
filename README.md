@@ -1,5 +1,7 @@
 # Onboarding KYC/AML
 
+[![CI](https://github.com/douglaza/sydle-bpms/actions/workflows/ci.yml/badge.svg)](https://github.com/douglaza/sydle-bpms/actions/workflows/ci.yml)
+
 Miniprojeto em Python para simular o onboarding de clientes com integração substituível ao Sydle One.
 
 Para uma visão detalhada da arquitetura, fluxo de risco, configuração e estado do roadmap, consulte [CONTEXT.md](CONTEXT.md).
@@ -116,12 +118,18 @@ A aplicação web em FastAPI/Jinja2/HTMX é uma camada de apresentação: o nave
 
 A interface oferece quatro cenários, detalhe do processo com fatores do score e histórico, fila com alerta após 24 horas, decisão de compliance e atualização periódica. O identificador fiscal é mascarado nas respostas exibidas. Os perfis e senhas são apenas para demonstração; Basic Auth sobre HTTP não é apropriado para produção. Consulte o [tutorial da Fase 7](data/tutorials/tutorial-fase-7.html).
 
+## Fase 8 — CI/CD com GitHub Actions
+
+O workflow [ci.yml](.github/workflows/ci.yml) roda em push e pull request usando Python 3.12 e dependências travadas por `uv.lock`. Ele executa Ruff, auditoria de dependências, sobe os serviços com Docker Compose, valida imagens com Trivy, roda a suíte pytest/Playwright e publica relatórios de cobertura e capturas de falha como artefatos. Após CI verde na `main`, as imagens web, Sydle mock e serviços auxiliares são publicadas no GHCR com tag `sha-<commit>` e `latest`.
+
+O [deploy.yml](.github/workflows/deploy.yml) contém o fluxo de deploy automático/manual e smoke test, mas fica inativo até escolher um provedor e configurar o ambiente `demo` no GitHub. O hook configurado deve aceitar o JSON com a tag da imagem e implantar os serviços correspondentes. A proteção da branch `main` também precisa ser ativada manualmente nas configurações do repositório, exigindo o check **lint, tests and image scans**. Consulte o [tutorial didático de CI/CD](data/tutorials/tutorial-fase-8.html) para configurar Actions, GHCR, ambiente e segredos sem gravá-los no código.
+
 ## Requisitos
 
 - Python 3.12
 - `requirements.txt` lista as dependências Python instaladas via `pip`.
 - Docker Desktop com Docker Compose v2 é opcional e necessário somente para os comandos de container; instale-o separadamente seguindo as instruções acima.
-- A aplicação web e os testes de ponta a ponta Playwright usam Jinja2 e Playwright, incluídos nas dependências do projeto.
+- A aplicação web e os testes de ponta a ponta Playwright usam Jinja2 e Playwright, incluídos nas dependências do projeto. `pip-audit` e `pytest-cov` apoiam as verificações de CI.
 
 ## Instalação com pip (recomendado)
 

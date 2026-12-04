@@ -86,6 +86,15 @@ Os dados de screening e taxas ficam nos JSONs de `mock_services/data/`.
 - Os perfis HTTP Basic são `applicant` e `analyst`, com senhas demonstrativas configuráveis por ambiente. O app de demonstração não possui gestão real de contas, sessões ou autorização por dono do processo.
 - A tela mascara o identificador fiscal e mantém o aviso fixo de dados fictícios. A autenticação e senhas por HTTP não são apropriadas para produção.
 
+### CI/CD (Fase 8)
+
+- `.github/workflows/ci.yml` roda com Python 3.12 em pushes e pull requests, sincroniza dependências com `uv.lock`, executa Ruff, `pip-audit`, testes pytest/Playwright e sobe os três serviços pelo Docker Compose.
+- A CI gera `coverage.xml`/JUnit como artefatos e guarda screenshots do Playwright quando os testes de navegador falham. Trivy verifica as três imagens locais antes de publicar.
+- Após CI verde num push à `main`, o job `publish-images` publica as imagens web, Sydle mock e serviços auxiliares no GHCR com tag `sha-<commit>` e `latest`.
+- `.github/workflows/deploy.yml` recebe o evento de CI concluída ou disparo manual, escolhe uma tag, chama `DEMO_DEPLOY_HOOK_URL` com JSON e executa `scripts/smoke_test.py` contra URLs/credenciais do ambiente GitHub `demo`.
+- O provedor não foi escolhido. O job de deploy permanece desativado até configurar a variável `DEMO_DEPLOY_ENABLED=true`, o hook e as URLs/credenciais do ambiente `demo`. O hook precisa implantar a tag recebida para os três serviços. O rollback por tag depende do suporte do provedor.
+- A proteção da branch `main` é configurada manualmente nas regras do repositório, exigindo o check **lint, tests and image scans**. O job de CI não altera configurações administrativas do GitHub.
+
 ### Configuração e dados de demonstração
 
 - `config/countries.yaml`: países aceitos, tipos de documento, risco, moeda e idade mínima.
@@ -143,7 +152,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-O Compose inicia dois serviços persistentes:
+O Compose inicia três serviços persistentes:
 
 - `mock-sydle` em `http://localhost:8000`, com SQLite num volume Docker;
 - `mock-services` em `http://localhost:8001`, para screening e câmbio.
@@ -186,11 +195,11 @@ python -m ruff format --check .
 python -m pre_commit run --all-files
 ```
 
-Na validação realizada para a Fase 6, passaram 73 testes, Ruff e pre-commit. Uma advertência de depreciação do `Starlette TestClient` com httpx foi emitida pelas dependências, sem falhar os testes.
+Na validação da Fase 8, passaram 87 testes com cobertura, Ruff e pre-commit; `pip-audit` não encontrou vulnerabilidades conhecidas e o Docker construiu todos os alvos de imagem. Uma advertência de depreciação do `Starlette TestClient` com httpx foi emitida pelas dependências, sem falhar os testes. A execução hospedada dos workflows depende de push ao repositório.
 
 ## Status do roadmap
 
-As Fases 1 a 7 do `ROADMAP.md` estão implementadas, com exceção explícita do estudo/validação de contratos oficiais Sydle na Fase 1, que depende de documentação pública/fornecida. O SSE é opcional e não foi implementado; atualização de detalhe/fila ocorre por polling.
+As Fases 1 a 7 do `ROADMAP.md` estão implementadas, com exceção explícita do estudo/validação de contratos oficiais Sydle na Fase 1, que depende de documentação pública/fornecida. A CI e publicação de imagens da Fase 8 estão preparadas. Deploy real e proteção da branch aguardam escolha do provedor e configuração do ambiente/regras GitHub. O SSE é opcional e não foi implementado; atualização de detalhe/fila ocorre por polling.
 
 Fora do escopo atual / futuro:
 
@@ -208,4 +217,3 @@ Para integrar com Sydle real, obter primeiro documentação e credenciais autori
 - `ROADMAP.md`: plano e status por fase.
 - `data/tutorials/`: tutoriais passo a passo das fases e setup inicial.
 - `Dockerfile`, `.dockerignore`, `docker-compose.yml`: construção e execução em containers.
-

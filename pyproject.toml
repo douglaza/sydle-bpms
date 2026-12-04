@@ -26,9 +26,11 @@ compliance = "app.cli:compliance_entrypoint"
 
 [dependency-groups]
 dev = [
+    "pip-audit>=2.9",
     "pre-commit>=4.0",
     "playwright>=1.50",
     "pytest>=8.3",
+    "pytest-cov>=6.0",
     "pytest-playwright>=0.7",
     "respx>=0.22",
     "ruff>=0.8",
