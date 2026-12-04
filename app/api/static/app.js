@@ -260,9 +260,12 @@ function initializeCompliancePage(decisionForm) {
     const seq = ++failureModeSeq;
     const response = await fetch("/demo/mock/failure-mode");
     const body = await response.json();
-    if (seq !== failureModeSeq) return; // resposta antiga, ignora
+    if (seq !== failureModeSeq) return;
     if (!response.ok) throw new Error(body.detail || "Could not read mock settings");
-    failureMode.value = body.failure_mode;
+    // Só sincroniza o select se ainda estiver no valor padrão/servidor
+    if (failureMode.value === "none" || failureMode.value === body.failure_mode) {
+      failureMode.value = body.failure_mode;
+    }
     failureState.textContent = body.one_time_failures_remaining
       ? `${body.one_time_failures_remaining} one-time failure queued`
       : `Current mode: ${body.failure_mode}`;

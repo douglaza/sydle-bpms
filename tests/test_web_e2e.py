@@ -124,12 +124,21 @@ def test_demo_scenario_in_browser(
         )
         analyst_page = analyst_context.new_page()
         analyst_page.goto(f"{live_demo_url}/compliance")
+        # Espera o GET inicial terminar (senão ele sobrescreve o select)
+        expect(analyst_page.locator("#failure-mode-state")).to_contain_text(
+            "Current mode:",
+            timeout=10_000,
+        )
         analyst_page.locator("#failure-mode").select_option("http_500_once")
         with analyst_page.expect_response(
             lambda r: r.url.endswith("/demo/mock/failure-mode") and r.request.method == "PUT"
         ) as response_info:
             analyst_page.get_by_role("button", name="Apply mock setting").click()
-        assert response_info.value.ok, response_info.value.text()
+        response = response_info.value
+        assert response.ok, response.text()
+        body = response.json()
+        assert body.get("failure_mode") == "http_500_once", body
+        assert body.get("one_time_failures_remaining") == 1, body
         expect(analyst_page.locator("#failure-mode-state")).to_contain_text(
             "One HTTP 500 is queued",
             timeout=10_000,
