@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Índice dos tutoriais do projeto Onboarding KYC/AML.">
+  <title>Tutoriais | Onboarding KYC/AML</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    a { color: #1459a6; }
+    .tutorial-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; }
+    .tutorial-card { display: block; padding: 1rem 1.1rem; border: 1px solid #dce3ed; border-radius: 10px; text-decoration: none; background: #fff; }
+    .tutorial-card:hover { border-color: #3276bd; background: #f7faff; }
+    .tutorial-card:focus-visible { outline: 3px solid #3276bd; outline-offset: 2px; }
+    .tutorial-card h3 { margin: 0 0 .35rem; color: #173b70; }
+    .tutorial-card p { margin: 0; color: #52627a; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Tutoriais do Onboarding KYC/AML</h1>
+    <p>Guias passo a passo para instalar, explorar e executar cada etapa do projeto.</p>
+  </header>
+  <main>
+    <section>
+      <h2>Escolha um tutorial</h2>
+      <p>Comece pelo tutorial inicial e siga as etapas conforme precisar. Os exemplos usam dados fictícios; não insira informações pessoais ou documentos reais.</p>
+      <div class="tutorial-list">
+        <a class="tutorial-card" href="tutorial-inicial.html">
+          <h3>Inicial — ambiente e domínio</h3>
+          <p>Prepare Python, instale dependências e conheça os modelos e a configuração de países.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-2.html">
+          <h3>Fase 2 — Mock do Sydle One</h3>
+          <p>Inicie a API, obtenha um token, crie processos, acompanhe tarefas e explore webhooks.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-3.html">
+          <h3>Fase 3 — Screening e câmbio</h3>
+          <p>Consulte os serviços fictícios de PEP/sanções e conversão de moeda pelo PowerShell e Swagger.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-4.html">
+          <h3>Fase 4 — Regras e integração</h3>
+          <p>Execute o fluxo integrado de onboarding, risco, decisões e idempotência.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-5.html">
+          <h3>Fase 5 — CLI e compliance</h3>
+          <p>Envie solicitações, acompanhe processos, opere a fila e registre decisões pela linha de comando.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-6.html">
+          <h3>Fase 6 — Testes e Docker Compose</h3>
+          <p>Rode testes, inicie os serviços em containers e entenda o caminho para trocar o adaptador Sydle.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-7.html">
+          <h3>Fase 7 — Interface de demonstração</h3>
+          <p>Use os perfis de solicitante e analista, percorra os cenários e simule falhas pelo navegador.</p>
+        </a>
+        <a class="tutorial-card" href="tutorial-fase-8.html">
+          <h3>Fase 8 — CI/CD com GitHub Actions</h3>
+          <p>Entenda CI, relatórios, imagens GHCR e a configuração necessária antes de habilitar o deploy.</p>
+        </a>
+      </div>
+    </section>
+    <section>
+      <h2>Como usar os exemplos</h2>
+      <p>Os blocos de comando têm um botão para copiar o conteúdo. Execute cada trecho no terminal ou ferramenta indicados pelo tutorial; não cole comandos PowerShell no Bash ou na barra de endereço do navegador.</p>
+      <p class="note">Os serviços, credenciais e cenários são demonstrativos. O mock não implementa contratos oficiais do Sydle One e não deve ser usado para decisões reais de KYC/AML.</p>
+      <footer><a href="../../README.md">Voltar ao README do projeto</a></footer>
+    </section>
+  </main>
+</body>
+</html>

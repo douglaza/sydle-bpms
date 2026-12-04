@@ -4,6 +4,8 @@
 
 Miniprojeto em Python para simular o onboarding de clientes com integração substituível ao Sydle One.
 
+Consulte o [índice principal dos tutoriais](data/tutorials/index.html) para acessar os guias de todas as etapas.
+
 Para uma visão detalhada da arquitetura, fluxo de risco, configuração e estado do roadmap, consulte [CONTEXT.md](CONTEXT.md).
 
 ## Fase 1 concluída

@@ -21,8 +21,27 @@
     h2 { margin-top: 0; color: #173b70; }
     code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
     code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
-    pre { overflow-x: auto; padding: 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
     pre code { padding: 0; color: inherit; background: transparent; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
     a { color: #1459a6; }
     .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
     .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
@@ -183,5 +202,39 @@ $stableConversion | Format-List converted_amount, exchange_rate, variation_perce
       <footer><a href="./tutorial-fase-2.html">Tutorial da Fase 2</a> · <a href="./tutorial-inicial.html">Tutorial inicial</a></footer>
     </section>
   </main>
+  <script>
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code.innerText);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = code.innerText;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard unavailable");
+          }
+          label.textContent = "Copiado!";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+        } catch {
+          label.textContent = "Falha ao copiar";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 2000);
+        }
+      });
+      pre.appendChild(button);
+    });
+  </script>
 </body>
 </html>
