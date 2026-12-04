@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}New application | Onboarding Demo{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">CUSTOMER ONBOARDING</p>
+  <h1>New account application</h1>
+  <p>Submit fictional applicant data. The existing onboarding service performs validation, screening, conversion and risk decisions.</p>
+</section>
+{% if user.role == "applicant" %}
+<section class="scenario-panel">
+  <div>
+    <h2>Demonstration scenarios</h2>
+    <p>Load a prepared scenario to walk through one of the project outcomes.</p>
+  </div>
+  <div id="scenario-buttons" class="scenario-buttons" aria-live="polite">
+    <span class="muted">Loading scenarios…</span>
+  </div>
+</section>
+<form id="application-form" class="card form-grid">
+  <div class="section-title"><h2>Applicant</h2><span>All fields are fictional</span></div>
+  <label>Full name<input name="full_name" required minlength="2" maxlength="200" autocomplete="off"></label>
+  <label>Date of birth<input name="date_of_birth" type="date" required></label>
+  <label>Nationality<select name="nationality" class="country-code" required></select></label>
+  <label>Country of residence<select name="residence_country" id="residence-country" class="country-code" required></select></label>
+  <label>Tax identifier<input name="tax_id" required maxlength="50" autocomplete="off"></label>
+  <label>Occupation<input name="occupation" required maxlength="100"></label>
+  <label class="inline-field">Politically exposed person (PEP)
+    <input name="is_pep" type="checkbox">
+  </label>
+
+  <div class="section-title"><h2>Income</h2><span>Converted to USD for the demo score</span></div>
+  <label>Monthly income<input name="income" type="number" min="0.01" step="0.01" required></label>
+  <label>Income currency<select name="income_currency" id="income-currency" required></select></label>
+
+  <div class="section-title"><h2>Identity document</h2><span>Document choices follow the selected residence country</span></div>
+  <label>Document type<select name="document_type" id="document-type" required></select></label>
+  <label>Document number<input name="document_number" required maxlength="100" autocomplete="off"></label>
+  <label>Issuing country<select name="issuing_country" id="issuing-country" class="country-code" required></select></label>
+  <label>Issue date<input name="issue_date" type="date" required></label>
+  <label>Expiry date<input name="expiry_date" type="date" required></label>
+
+  <div class="form-actions">
+    <button class="button primary" type="submit">Submit application</button>
+    <button class="button secondary" type="button" id="replay-button" disabled>Replay with the same idempotency key</button>
+    <span id="request-state" class="muted" role="status"></span>
+  </div>
+</form>
+<section id="submission-result" class="card result-card" aria-live="polite">
+  <h2>Submission result</h2>
+  <p>Your process status and risk assessment will appear here after submission.</p>
+</section>
+{% else %}
+<section class="card">
+  <h2>Analyst profile</h2>
+  <p>This profile is intended for reviewing applications. Use the compliance queue to inspect pending cases.</p>
+  <a class="button primary" href="/compliance">Open compliance queue</a>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Compliance queue | Onboarding Demo{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">OPERATIONS</p>
+  <h1>Compliance review queue</h1>
+  <p>Pending cases refresh every few seconds. Reviews older than 24 hours are highlighted.</p>
+</section>
+<div class="review-layout">
+  <section class="card queue-card">
+    <div class="section-title"><h2>Pending tasks</h2><span id="queue-refresh">Auto-refresh: 3 seconds</span></div>
+    <div id="compliance-tasks"
+         hx-get="/ui/compliance/tasks"
+         hx-trigger="load, every 3s"
+         hx-swap="innerHTML">
+      <p class="muted">Loading tasks…</p>
+    </div>
+  </section>
+  <aside class="card review-panel">
+    <h2>Analyst decision</h2>
+    <p id="selected-task-label" class="muted">Select a pending case from the table.</p>
+    <form id="decision-form">
+      <input type="hidden" name="task_id">
+      <label>Decision
+        <select name="decision" required>
+          <option value="approved">Approve</option>
+          <option value="rejected">Reject</option>
+        </select>
+      </label>
+      <label>Reason
+        <textarea name="reason" minlength="2" maxlength="500" required></textarea>
+      </label>
+      <button class="button primary" type="submit">Record decision</button>
+    </form>
+    <p id="decision-result" role="status"></p>
+  </aside>
+</div>
+<section class="card mock-panel">
+  <div class="section-title"><h2>Mock Sydle controls</h2><span>Analyst-only demonstration controls</span></div>
+  <p>Inject a one-time HTTP 500 response. The existing client retries the request; the next attempt succeeds. This panel calls the application API, which controls the mock server internally.</p>
+  <div class="mock-controls">
+    <label>Failure mode
+      <select id="failure-mode">
+        <option value="none">No failure</option>
+        <option value="http_500_once">One temporary HTTP 500 (retry succeeds)</option>
+        <option value="http_500">HTTP 500 on every request</option>
+        <option value="latency">Add configured latency</option>
+        <option value="expired_token">Reject tokens</option>
+      </select>
+    </label>
+    <button id="save-failure-mode" class="button secondary" type="button">Apply mock setting</button>
+    <span id="failure-mode-state" role="status"></span>
+  </div>
+</section>
+{% endblock %}

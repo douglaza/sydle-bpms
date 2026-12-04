@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Tutorial de uso da interface web de demonstração de onboarding e compliance da Fase 7.">
+  <title>Tutorial Fase 7 | Interface web</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    body { margin: 0; line-height: 1.65; }
+    header { padding: 3rem max(1.25rem, calc((100% - 900px) / 2)); color: white; background: #173b70; }
+    header h1 { margin: 0 0 .5rem; line-height: 1.2; }
+    header p { margin: 0; color: #dce8f8; }
+    main { max-width: 900px; margin: 2rem auto; padding: 0 1.25rem 3rem; }
+    section { margin: 1rem 0; padding: 1.25rem 1.5rem; border: 1px solid #dce3ed; border-radius: 12px; background: white; }
+    h2 { margin-top: 0; color: #173b70; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+    code { padding: .12rem .3rem; border-radius: 4px; background: #eef2f7; }
+    pre { position: relative; overflow-x: auto; padding: 3.2rem 1rem 1rem; border-radius: 8px; color: #f2f6fc; background: #172033; }
+    pre code { padding: 0; color: inherit; background: transparent; }
+    a { color: #1459a6; }
+    .note { padding: .75rem 1rem; border-left: 4px solid #3276bd; background: #edf5ff; }
+    .where { margin: 0 0 .5rem; color: #52627a; font-size: .9rem; font-weight: 700; }
+    .copy-button {
+      position: absolute;
+      top: .55rem;
+      right: .6rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      padding: .4rem .65rem;
+      border: 1px solid #718096;
+      border-radius: 6px;
+      color: #f2f6fc;
+      background: #26354d;
+      cursor: pointer;
+      font: inherit;
+      font-size: .85rem;
+    }
+    .copy-button:hover { background: #344967; }
+    .copy-button:focus-visible { outline: 2px solid #9dc8ff; outline-offset: 2px; }
+    .copy-button svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.7; }
+    footer { padding-top: 1rem; border-top: 1px solid #dce3ed; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Fase 7 — Interface de demonstração</h1>
+    <p>Submeta casos pelo navegador, acompanhe o processo e opere a fila como analista.</p>
+  </header>
+  <main>
+    <section>
+      <h2>1. O que a interface faz</h2>
+      <p>O navegador acessa a API da aplicação. Essa API reaproveita o <code>OnboardingService</code>, que já concentra validação, screening, câmbio, regras de risco e integração. O frontend não chama o mock do Sydle nem refaz as regras.</p>
+      <p>O texto das telas está em inglês para representar o contexto internacional. Cada página tem um aviso fixo de que os dados são fictícios.</p>
+      <p class="note">Este projeto é educacional. Use apenas os exemplos sintéticos incluídos; não envie dados pessoais ou documentos reais. Os perfis e senhas deste tutorial não são autenticação de produção.</p>
+    </section>
+
+    <section>
+      <h2>2. Pré-requisitos</h2>
+      <p>Instale Python 3.12 e as dependências do projeto, como descrito no <a href="../../README.md">README</a>. Para executar os serviços em containers, instale e inicie o Docker Desktop com Docker Compose v2.</p>
+      <p>Docker é uma ferramenta do sistema, não um pacote Python. Se o comando abaixo não for reconhecido, instale/inicie o Docker Desktop, feche e reabra o terminal do VS Code e confirme novamente:</p>
+      <p class="where">Execute no PowerShell a partir da raiz do projeto:</p>
+      <pre><code>docker --version
+docker compose version</code></pre>
+    </section>
+
+    <section>
+      <h2>3. Subir os serviços</h2>
+      <p>No VS Code, abra <strong>Terminal → Novo Terminal</strong> na pasta do projeto. Construa a imagem e inicie a API web, o mock Sydle e os serviços auxiliares:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker compose up --build -d
+docker compose ps</code></pre>
+      <p>Aguarde os serviços indicarem estado saudável. A interface e a API da aplicação ficam em <a href="http://localhost:8002">http://localhost:8002</a>. Os endpoints mock, acessíveis para inspeção, ficam em <a href="http://localhost:8000/docs">localhost:8000/docs</a> e <a href="http://localhost:8001/docs">localhost:8001/docs</a>. O navegador deve usar somente a interface em 8002.</p>
+    </section>
+
+    <section>
+      <h2>4. Entrar com o perfil de solicitante</h2>
+      <p>Abra <a href="http://localhost:8002">http://localhost:8002</a>. O navegador exibirá a caixa de autenticação HTTP Basic. Use as credenciais fictícias:</p>
+      <ul>
+        <li>Usuário: <code>applicant</code></li>
+        <li>Senha: <code>applicant-demo</code></li>
+      </ul>
+      <p>Se o navegador não abrir a caixa de credenciais automaticamente, atualize a página. O perfil applicant consegue carregar cenários e enviar solicitações; não pode abrir a fila nem registrar decisões.</p>
+    </section>
+
+    <section>
+      <h2>5. Carregar um cenário e enviar</h2>
+      <p>Na tela <strong>New account application</strong>, escolha um dos quatro botões de demonstração. O formulário será preenchido com dados sintéticos e o tipo de documento será filtrado pelo país de residência.</p>
+      <ol>
+        <li><strong>Low-risk customer:</strong> score baixo e aprovação automática.</li>
+        <li><strong>Similar name:</strong> correspondência aproximada abaixo do nível de confirmação; encaminhada à revisão manual.</li>
+        <li><strong>High-risk country and foreign income:</strong> conversão cambial e revisão manual.</li>
+        <li><strong>Temporary Sydle error and retry:</strong> requer primeiro habilitar a falha única no painel do analista, conforme o passo 8.</li>
+      </ol>
+      <p>Confira os campos fictícios e clique em <strong>Submit application</strong>. A tela mostra o estado, score e decisão, e oferece um link para o detalhe.</p>
+      <p>O botão <strong>Replay with the same idempotency key</strong> repete a mesma solicitação com a mesma chave e os mesmos dados. O servidor deve devolver o mesmo processo em vez de criar outro. Se editar os dados e reutilizar a chave, o servidor responde conflito.</p>
+    </section>
+
+    <section>
+      <h2>6. Acompanhar o detalhe</h2>
+      <p>Clique em <strong>Open process details</strong>. A página mostra solicitante, renda convertida, fatores de risco, triagem, linha do tempo e histórico de auditoria. O estado e o histórico são atualizados automaticamente a cada poucos segundos.</p>
+      <p>O identificador fiscal é mascarado; apenas os quatro últimos caracteres são apresentados. A tela não recalcula o score: os fatores exibidos vêm da mesma avaliação de risco usada pelo onboarding.</p>
+    </section>
+
+    <section>
+      <h2>7. Abrir a fila como analista</h2>
+      <p>Abra uma janela anônima ou outro perfil do navegador e acesse <a href="http://localhost:8002/compliance">http://localhost:8002/compliance</a>. Na caixa HTTP Basic, entre como:</p>
+      <ul>
+        <li>Usuário: <code>analyst</code></li>
+        <li>Senha: <code>analyst-demo</code></li>
+      </ul>
+      <p>A fila atualiza periodicamente, apresenta nível/score de risco e tempo de espera, e destaca casos com mais de 24 horas. Clique em <strong>Review</strong>, escolha aprovar ou rejeitar, escreva a justificativa e registre a decisão. O perfil solicitante recebe HTTP 403 ao tentar abrir esta área.</p>
+    </section>
+
+    <section>
+      <h2>8. Simular uma falha e demonstrar retry</h2>
+      <p>Na página de compliance, localize <strong>Mock Sydle controls</strong>, escolha <strong>One temporary HTTP 500 (retry succeeds)</strong> e clique <strong>Apply mock setting</strong>. O painel coloca uma falha temporária na API Sydle. A próxima chamada da aplicação recebe HTTP 500 e o cliente existente repete a tentativa; a tentativa seguinte prossegue normalmente.</p>
+      <p>Abra a página do solicitante, carregue o quarto cenário e envie. Ele deve completar sem duplicar o processo. Use o botão de replay com a mesma chave para observar que o identificador do processo continua igual.</p>
+      <p>Também é possível selecionar uma falha persistente para mostrar o erro ao usuário e depois voltar para <strong>No failure</strong>. Essas opções alteram o mock por meio da API da aplicação; o navegador não envia pedidos diretamente ao Sydle mock.</p>
+    </section>
+
+    <section>
+      <h2>9. Executar testes</h2>
+      <p>Os testes da API usam <code>TestClient</code> e apps mockados em memória. Os testes de navegador usam Playwright e iniciam serviços isolados. Na primeira execução, instale o navegador Chromium do Playwright:</p>
+      <p class="where">Execute no PowerShell, na raiz do projeto:</p>
+      <pre><code>.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python -m pytest</code></pre>
+      <p>O conjunto Playwright exercita os quatro cenários no navegador, incluindo retry, replay idempotente, visualização do processo e separação dos perfis.</p>
+    </section>
+
+    <section>
+      <h2>10. Parar os containers</h2>
+      <p>Quando terminar, execute:</p>
+      <p class="where">Execute no PowerShell:</p>
+      <pre><code>docker compose down</code></pre>
+      <p>O volume SQLite do mock é mantido. Para apagar também os dados persistidos da demonstração, execute <code>docker compose down --volumes</code>; a remoção dos dados é irreversível.</p>
+    </section>
+
+    <section>
+      <h2>Observação de segurança</h2>
+      <p>HTTP Basic, senhas fixas, ausência de isolamento de processos por usuário e dados estáticos são escolhas exclusivamente demonstrativas. Não exponha esta configuração na internet nem use os perfis para proteger dados reais.</p>
+    </section>
+
+    <footer>
+      <p>Consulte também o <a href="../../README.md">README</a>, o <a href="../../CONTEXT.md">contexto completo do projeto</a> e os tutoriais das <a href="tutorial-fase-5.html">ferramentas CLI</a> e da <a href="tutorial-fase-6.html">configuração Docker</a>.</p>
+    </footer>
+  </main>
+  <script>
+    document.querySelectorAll("pre").forEach((pre) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.setAttribute("aria-label", "Copiar código");
+      button.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg><span>Copiar</span>';
+      button.addEventListener("click", async () => {
+        const code = pre.querySelector("code");
+        const label = button.querySelector("span");
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(code.innerText);
+          } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = code.innerText;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+            document.body.appendChild(temporary);
+            temporary.select();
+            const copied = document.execCommand("copy");
+            temporary.remove();
+            if (!copied) throw new Error("Clipboard unavailable");
+          }
+          label.textContent = "Copiado!";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+        } catch {
+          label.textContent = "Falha ao copiar";
+          window.setTimeout(() => { label.textContent = "Copiar"; }, 2000);
+        }
+      });
+      pre.appendChild(button);
+    });
+  </script>
+</body>
+</html>

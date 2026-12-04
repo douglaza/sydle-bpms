@@ -33,6 +33,10 @@ class TokenResponse(BaseModel):
     expires_in: int
 
 
+class FailureModeUpdate(BaseModel):
+    failure_mode: Literal["none", "http_500", "http_500_once", "latency", "expired_token"]
+
+
 class InstanceCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

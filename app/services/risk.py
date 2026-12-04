@@ -4,6 +4,8 @@ from app.domain.models import (
     ComplianceDecision,
     DecisionStatus,
     RiskAssessment,
+    RiskFactor,
+    RiskFactorKey,
     RiskLevel,
 )
 
@@ -39,28 +41,45 @@ def assess_risk(
     occupation: str,
 ) -> RiskAssessment:
     score = country_risk * 10
+    factors = [RiskFactor(key=RiskFactorKey.COUNTRY, points=country_risk * 10)]
     reasons = [f"Country risk level contributes {country_risk * 10} points"]
 
     if is_pep:
         score += 20
+        pep_points = 20
         reasons.append("Applicant is classified as a politically exposed person")
+    else:
+        pep_points = 0
+    factors.append(RiskFactor(key=RiskFactorKey.PEP, points=pep_points))
 
     if sanctions_similarity >= SANCTIONS_REVIEW_THRESHOLD:
         similarity_points = round(sanctions_similarity * 0.25)
         score += similarity_points
         reasons.append(f"Sanctions name similarity contributes {similarity_points} points")
+    else:
+        similarity_points = 0
+    factors.append(RiskFactor(key=RiskFactorKey.SANCTIONS, points=similarity_points))
 
     if converted_income >= HIGH_INCOME_THRESHOLD:
         score += 20
+        income_points = 20
         reasons.append("High converted income contributes 20 points")
     elif converted_income >= MEDIUM_INCOME_THRESHOLD:
         score += 10
+        income_points = 10
         reasons.append("Elevated converted income contributes 10 points")
+    else:
+        income_points = 0
+    factors.append(RiskFactor(key=RiskFactorKey.INCOME, points=income_points))
 
     normalized_occupation = occupation.casefold()
     if any(keyword in normalized_occupation for keyword in RISKY_OCCUPATION_KEYWORDS):
         score += 15
+        occupation_points = 15
         reasons.append("Occupation belongs to a configured higher-risk category")
+    else:
+        occupation_points = 0
+    factors.append(RiskFactor(key=RiskFactorKey.OCCUPATION, points=occupation_points))
 
     score = min(score, 100)
     if score >= HIGH_RISK_SCORE_THRESHOLD:
@@ -79,6 +98,7 @@ def assess_risk(
         sanctions_similarity=sanctions_similarity,
         is_pep=is_pep,
         converted_income=converted_income,
+        factors=factors,
     )
 
 

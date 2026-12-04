@@ -84,7 +84,7 @@ onboarding-kyc/
 
 ## Fase 5 — Interface e demonstração
 - [x] CLI: `onboard submit`, `onboard status`, `compliance queue`, `compliance decide`
-- [ ] (Opcional) Painel Streamlit com a fila do analista e métricas por país
+- [ ] (Opcional) Painel Streamlit — substituído pela Fase 7
 - [x] Alerta de prazo para revisões atrasadas (padrão: 24 horas; ajustável na CLI)
 
 **Entrega:** comandos de terminal para operar onboarding e compliance e alertar tarefas acima do prazo. O painel Streamlit continua opcional.
@@ -94,6 +94,43 @@ onboarding-kyc/
 - [x] Testes de integração com `respx` e testes de ponta a ponta contra o mock
 - [x] `docker-compose.yml` para mock, serviços auxiliares e execução sob demanda da aplicação CLI
 - [x] README com instruções de execução e o guia para trocar o mock pelo Sydle real
+
+## Fase 7 — Frontend de demonstração (2 a 3 dias)
+
+O frontend é uma camada fina: não repete regras de negócio e nunca chama o mock do Sydle diretamente. Ele consome uma API da aplicação que usa o mesmo `OnboardingService` da CLI.
+
+```text
+Navegador ──HTTP/JSON──► API da aplicação (app/api/) ──► OnboardingService ──► SydleClient (Mock hoje, real amanhã)
+```
+
+**Stack recomendada:** FastAPI + Jinja2 + HTMX (100% Python, sem Node). Alternativas: Streamlit (mais rápido, menos controle) ou React/Vite (mais esforço).
+
+### 7.1 API da aplicação (0,5–1 dia)
+- [x] `POST /applications` — submete solicitante e documentos, repassando `Idempotency-Key`
+- [x] `GET /applications/{id}` — estado, score, decisão e histórico
+- [x] `GET /compliance/tasks` — fila com sinalização de prazo vencido (24 h)
+- [x] `POST /compliance/tasks/{id}/decision` — aprovar/rejeitar com justificativa
+- [x] `GET /countries` — países e documentos aceitos (lidos do YAML)
+- [x] Testes com `TestClient` e mock em memória
+
+### 7.2 Telas (1–1,5 dia)
+- [x] **Nova solicitação:** formulário com país, documentos filtrados por país, renda e moeda; botões "carregar cenário" para os 4 cenários de demonstração
+- [x] **Detalhe do processo:** linha do tempo das etapas e score decomposto por fator (país, PEP, sanções, renda, ocupação)
+- [x] **Fila de compliance:** tabela com risco, tempo decorrido, alerta de atraso e painel lateral de decisão
+- [x] **Painel do mock:** ligar/desligar falhas simuladas para demonstrar retries e idempotência
+
+### 7.3 Atualização ao vivo (0,5 dia)
+- [x] Polling periódico do estado do processo e da fila
+- [ ] (Opcional) Webhooks do mock repassados ao navegador via SSE
+
+### 7.4 Qualidade (0,5 dia)
+- [x] Testes ponta a ponta com Playwright (Python) para cada cenário
+- [x] Perfis fictícios de acesso (solicitante e analista) para mostrar separação de papéis
+- [x] Identificador fiscal mascarado nas telas, como nos logs
+- [x] Aviso fixo de "dados fictícios" e textos em inglês (ou bilíngues)
+- [x] Serviço web no `docker-compose.yml` e README atualizado
+
+**Entrega:** interface web para submeter solicitações, acompanhar processos e operar a fila de compliance, executando os 4 cenários sem terminal.
 
 ---
 
@@ -108,4 +145,4 @@ onboarding-kyc/
 - [ ] Fluxo de chargeback (disputa de transação) reaproveitando a mesma base
 - [ ] Métricas com Prometheus/Grafana
 
-**Estimativa total:** 6 a 8 dias.
+**Estimativa total:** 8 a 11 dias (incluindo a Fase 7).

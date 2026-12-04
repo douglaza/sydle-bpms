@@ -2,6 +2,8 @@
 
 Miniprojeto em Python para simular o onboarding de clientes com integração substituível ao Sydle One.
 
+Para uma visão detalhada da arquitetura, fluxo de risco, configuração e estado do roadmap, consulte [CONTEXT.md](CONTEXT.md).
+
 ## Fase 1 concluída
 
 - Projeto compatível com `pip` e `uv`
@@ -59,14 +61,14 @@ docker --version
 docker compose version
 ```
 
-Se o PowerShell disser que `docker` não é reconhecido, o Docker Desktop/CLI ainda não foi instalado corretamente ou o terminal não recarregou o `PATH`. Instalar pacotes de `requirements.txt` não corrige esse erro. Quando os dois comandos acima funcionarem, suba os serviços mock a partir da raiz do projeto:
+Se o PowerShell disser que `docker` não é reconhecido, o Docker Desktop/CLI ainda não foi instalado corretamente ou o terminal não recarregou o `PATH`. Instalar pacotes de `requirements.txt` não corrige esse erro. Quando os dois comandos acima funcionarem, suba os serviços mock e a interface a partir da raiz do projeto:
 
 ```powershell
 docker compose up --build -d
 docker compose ps
 ```
 
-O mock Sydle fica em `http://localhost:8000` e o serviço de screening/câmbio em `http://localhost:8001`. A CLI é executada sob demanda; cada comando cria um container temporário e usa os dois serviços pela rede interna do Compose:
+A interface/API da aplicação fica em `http://localhost:8002`, o mock Sydle em `http://localhost:8000` e o serviço de screening/câmbio em `http://localhost:8001`. A CLI é executada sob demanda; cada comando cria um container temporário e usa os dois serviços pela rede interna do Compose:
 
 ```powershell
 docker compose run --rm app onboard submit --input /app/application.json --idempotency-key demo-docker-001
@@ -80,7 +82,19 @@ docker compose run --rm app onboard status ID_DO_PROCESSO
 docker compose run --rm app compliance decide ID_DA_TAREFA --decision approved --reason "Documentos conferidos" --decided-by "analyst-001"
 ```
 
-O banco SQLite do mock Sydle é mantido no volume `mock_sydle_data`. `docker compose down` encerra os serviços sem apagar esse volume. Os dados e credenciais do Compose são apenas para demonstração; não os use em produção.
+O frontend usa perfis HTTP Basic demonstrativos: `applicant` / `applicant-demo` e `analyst` / `analyst-demo`. Em desenvolvimento local, inicie o mock no Terminal 1:
+
+```powershell
+python -m uvicorn mock_sydle.main:app --reload
+```
+
+Em outro terminal, o Terminal 2, suba a API web:
+
+```powershell
+python -m uvicorn app.api.main:app --reload --port 8002
+```
+
+O mock local serve também screening e câmbio, então a API pode usar `http://127.0.0.1:8000` para ambos. O banco SQLite do mock Sydle é mantido no volume `mock_sydle_data`. `docker compose down` encerra os serviços sem apagar esse volume. Os dados e credenciais do Compose são apenas para demonstração; não os use em produção.
 
 ### Preparar a troca pelo Sydle real
 
@@ -96,11 +110,18 @@ Antes de implementar a integração real:
 
 O cliente Sydle real não faz parte deste repositório porque os contratos oficiais e as credenciais do ambiente não foram fornecidos. O [tutorial didático da Fase 6](data/tutorials/tutorial-fase-6.html) detalha os testes, o Compose e o caminho de integração.
 
+## Fase 7 — Interface de demonstração
+
+A aplicação web em FastAPI/Jinja2/HTMX é uma camada de apresentação: o navegador conversa apenas com a API da aplicação, e a API reutiliza o mesmo `OnboardingService` da CLI. Inicie os mocks e o frontend com `docker compose up --build -d` e abra `http://localhost:8002`. O navegador solicita credenciais de demonstração: solicitante `applicant` / `applicant-demo`, analista `analyst` / `analyst-demo`. O perfil de analista acessa a fila e os controles de falha do mock; o perfil de solicitante submete casos.
+
+A interface oferece quatro cenários, detalhe do processo com fatores do score e histórico, fila com alerta após 24 horas, decisão de compliance e atualização periódica. O identificador fiscal é mascarado nas respostas exibidas. Os perfis e senhas são apenas para demonstração; Basic Auth sobre HTTP não é apropriado para produção. Consulte o [tutorial da Fase 7](data/tutorials/tutorial-fase-7.html).
+
 ## Requisitos
 
 - Python 3.12
 - `requirements.txt` lista as dependências Python instaladas via `pip`.
 - Docker Desktop com Docker Compose v2 é opcional e necessário somente para os comandos de container; instale-o separadamente seguindo as instruções acima.
+- A aplicação web e os testes de ponta a ponta Playwright usam Jinja2 e Playwright, incluídos nas dependências do projeto.
 
 ## Instalação com pip (recomendado)
 
@@ -123,8 +144,11 @@ python -m uv sync --group dev
 ## Executar testes
 
 ```powershell
+python -m playwright install chromium
 python -m pytest
 ```
+
+O comando Playwright é necessário somente na primeira execução dos testes de navegador, ou quando for atualizar o navegador instalado.
 
 ## Executar verificações
 

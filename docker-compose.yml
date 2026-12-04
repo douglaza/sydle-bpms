@@ -4,6 +4,46 @@ x-onboarding-image: &onboarding-image
     context: .
 
 services:
+  web:
+    <<: *onboarding-image
+    command:
+      - python
+      - -m
+      - uvicorn
+      - app.api.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8002"
+    environment:
+      SYDLE_BASE_URL: http://mock-sydle:8000
+      MOCK_SERVICES_BASE_URL: http://mock-services:8001
+      MOCK_SYDLE_CLIENT_ID: demo-client
+      MOCK_SYDLE_CLIENT_SECRET: demo-secret
+      MOCK_SYDLE_ADMIN_SECRET: demo-secret
+      DEMO_APPLICANT_USERNAME: applicant
+      DEMO_APPLICANT_PASSWORD: applicant-demo
+      DEMO_ANALYST_USERNAME: analyst
+      DEMO_ANALYST_PASSWORD: analyst-demo
+    ports:
+      - "8002:8002"
+    depends_on:
+      mock-sydle:
+        condition: service_healthy
+      mock-services:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
   mock-sydle:
     <<: *onboarding-image
     command:

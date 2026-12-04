@@ -10,6 +10,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",
     "httpx>=0.28",
+    "jinja2>=3.1",
     "pydantic>=2.10",
     "pyyaml>=6.0",
     "rapidfuzz>=3.12",
@@ -26,7 +27,9 @@ compliance = "app.cli:compliance_entrypoint"
 [dependency-groups]
 dev = [
     "pre-commit>=4.0",
+    "playwright>=1.50",
     "pytest>=8.3",
+    "pytest-playwright>=0.7",
     "respx>=0.22",
     "ruff>=0.8",
 ]
@@ -40,6 +43,7 @@ pythonpath = ["."]
 include = ["app*", "mock_services*", "mock_sydle*"]
 
 [tool.setuptools.package-data]
+app = ["api/templates/*.html", "api/static/*"]
 mock_services = ["data/*.json"]
 
 [tool.ruff]

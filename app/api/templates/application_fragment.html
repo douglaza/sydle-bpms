@@ -1,0 +1,63 @@
+<div id="application-detail" class="detail-grid">
+  <section class="card">
+    <div class="section-title"><h2>Applicant</h2><span>Tax identifier masked</span></div>
+    <dl class="facts">
+      <dt>Name</dt><dd>{{ application.applicant.full_name }}</dd>
+      <dt>Tax ID</dt><dd>{{ application.applicant.tax_id }}</dd>
+      <dt>Residence</dt><dd>{{ application.applicant.residence_country }}</dd>
+      <dt>Income</dt><dd>{{ "%.2f"|format(application.applicant.income) }} {{ application.applicant.income_currency }}</dd>
+      <dt>Converted income</dt><dd>{{ "%.2f"|format(application.income_conversion.converted_amount) }} USD</dd>
+      <dt>Occupation</dt><dd>{{ application.applicant.occupation }}</dd>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="section-title"><h2>Risk assessment</h2><span class="risk risk-{{ application.risk_assessment.level.value }}">{{ application.risk_assessment.level.value|title }}</span></div>
+    <p class="score">{{ application.risk_assessment.score }}<span>/100</span></p>
+    <ul class="factor-list">
+      {% for factor in application.risk_assessment.factors %}
+      <li><span>{{ factor.key.value|replace("_", " ")|title }}</span><strong>+{{ factor.points }}</strong></li>
+      {% endfor %}
+    </ul>
+    <p class="decision"><strong>Decision:</strong> {{ application.decision.status.value|replace("_", " ")|title }} — {{ application.decision.reason }}</p>
+  </section>
+
+  <section class="card full-width">
+    <h2>Process timeline</h2>
+    <ol class="timeline">
+      {% for step in application.timeline %}
+      <li class="timeline-{{ step.status }}">
+        <span class="timeline-dot" aria-hidden="true"></span>
+        <div><strong>{{ step.label }}</strong>
+          {% if step.occurred_at %}<time>{{ step.occurred_at.strftime("%Y-%m-%d %H:%M UTC") }}</time>{% endif %}
+        </div>
+        <span class="timeline-state">{{ step.status|title }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>Screening</h2>
+    {% if application.screening_matches %}
+    <ul class="match-list">
+      {% for match in application.screening_matches %}
+      <li><strong>{{ match.category.value|title }}</strong> · {{ match.full_name }} · {{ match.score }}%</li>
+      {% endfor %}
+    </ul>
+    {% else %}<p>No matching demo records.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Audit history</h2>
+    <ol class="history-list">
+      {% for event in application.history %}
+      <li>
+        <time>{{ event.occurred_at.strftime("%Y-%m-%d %H:%M:%S UTC") }}</time>
+        <strong>{{ event.to_status.value|replace("_", " ")|title }}</strong>
+        {% if event.details.reason %}<span>{{ event.details.reason }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+</div>

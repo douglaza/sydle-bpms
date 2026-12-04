@@ -1,0 +1,23 @@
+{% if tasks %}
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Applicant</th><th>Risk</th><th>Waiting</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for task in tasks %}
+      <tr class="{% if task.overdue %}overdue{% endif %}">
+        <td><strong>{{ task.applicant_name }}</strong><small>Process {{ task.instance_id }}</small></td>
+        <td><span class="risk risk-{{ task.risk_level }}">{{ task.risk_level|title }}</span><small>{{ task.risk_score }}/100</small></td>
+        <td>
+          {% set hours = task.elapsed_seconds // 3600 %}
+          {% set minutes = (task.elapsed_seconds % 3600) // 60 %}
+          {% if task.overdue %}<strong class="late-label">OVERDUE · {% endif %}{{ hours }}h {{ minutes }}m{% if task.overdue %}</strong>{% endif %}
+        </td>
+        <td><button class="button small select-task" type="button" data-task-id="{{ task.id }}" data-applicant="{{ task.applicant_name }}">Review</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty-state"><strong>No pending reviews</strong><p>New manual-review applications will appear here.</p></div>
+{% endif %}

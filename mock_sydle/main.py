@@ -22,6 +22,7 @@ from mock_sydle.config import MockSettings
 from mock_sydle.database import connect, initialize_database, transaction
 from mock_sydle.schemas import (
     COMPLIANCE_ROLE,
+    FailureModeUpdate,
     HistoryResponse,
     InstanceCreate,
     InstanceResponse,
@@ -38,7 +39,7 @@ logger = logging.getLogger(__name__)
 ALLOWED_TRANSITIONS = {
     ProcessStatus.IN_REVIEW: {ProcessStatus.APPROVED, ProcessStatus.REJECTED},
 }
-REQUEST_FAILURES = {"none", "http_500", "latency", "expired_token"}
+REQUEST_FAILURES = {"none", "http_500", "http_500_once", "latency", "expired_token"}
 
 
 def utc_now() -> str:
@@ -112,6 +113,8 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = configured
+    app.state.failure_once_lock = asyncio.Lock()
+    app.state.failure_once_remaining = 0
     app.include_router(screening_router)
     app.include_router(fx_router)
 
@@ -124,6 +127,12 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
         failure: str = x_mock_failure or current_settings.failure_mode
         if failure not in REQUEST_FAILURES:
             raise HTTPException(status_code=400, detail="Unsupported mock failure mode")
+        if failure == "http_500_once":
+            async with request.app.state.failure_once_lock:
+                if request.app.state.failure_once_remaining:
+                    request.app.state.failure_once_remaining -= 1
+                    raise HTTPException(status_code=500, detail="Simulated one-time Sydle error")
+            failure = "none"
         if failure == "http_500":
             raise HTTPException(status_code=500, detail="Simulated Sydle server error")
         if failure == "latency":
@@ -152,6 +161,39 @@ def create_app(settings: MockSettings | None = None) -> FastAPI:
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/__demo/failure-mode")
+    async def get_demo_failure_mode(
+        request: Request,
+        x_mock_admin_secret: Annotated[str | None, Header()] = None,
+    ) -> dict[str, str | int]:
+        if x_mock_admin_secret is None or not secrets.compare_digest(
+            x_mock_admin_secret,
+            configured.client_secret,
+        ):
+            raise unauthorized()
+        return {
+            "failure_mode": configured.failure_mode,
+            "one_time_failures_remaining": request.app.state.failure_once_remaining,
+        }
+
+    @app.put("/__demo/failure-mode")
+    async def set_demo_failure_mode(
+        body: FailureModeUpdate,
+        request: Request,
+        x_mock_admin_secret: Annotated[str | None, Header()] = None,
+    ) -> dict[str, str | int]:
+        if x_mock_admin_secret is None or not secrets.compare_digest(
+            x_mock_admin_secret,
+            configured.client_secret,
+        ):
+            raise unauthorized()
+        configured.failure_mode = body.failure_mode
+        request.app.state.failure_once_remaining = int(body.failure_mode == "http_500_once")
+        return {
+            "failure_mode": configured.failure_mode,
+            "one_time_failures_remaining": request.app.state.failure_once_remaining,
+        }
 
     @app.post("/auth/token", response_model=TokenResponse)
     async def issue_token(body: TokenRequest) -> TokenResponse:

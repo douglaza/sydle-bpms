@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Fictional KYC/AML onboarding demonstration.">
+  <title>{% block title %}Onboarding Demo{% endblock %}</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">Northstar Bank <span>Onboarding Demo</span></a>
+    <nav aria-label="Main navigation">
+      <a href="/">New application</a>
+      {% if user.role == "analyst" %}<a href="/compliance">Compliance queue</a>{% endif %}
+    </nav>
+    <div class="profile">{{ user.role|title }} profile <span>{{ user.username }}</span></div>
+  </header>
+  <div class="fiction-banner" role="note">DEMONSTRATION ONLY — all names, records, screening results and decisions are fictional.</div>
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+  <footer>Educational KYC/AML workflow simulator. Not for real customer or compliance decisions.</footer>
+</body>
+</html>

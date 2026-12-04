@@ -71,6 +71,19 @@ class RiskLevel(StrEnum):
     HIGH = "high"
 
 
+class RiskFactorKey(StrEnum):
+    COUNTRY = "country"
+    PEP = "pep"
+    SANCTIONS = "sanctions"
+    INCOME = "income"
+    OCCUPATION = "occupation"
+
+
+class RiskFactor(BaseModel):
+    key: RiskFactorKey
+    points: int = Field(ge=0)
+
+
 class RiskAssessment(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -82,6 +95,7 @@ class RiskAssessment(BaseModel):
     sanctions_similarity: float = Field(default=0, ge=0, le=100)
     is_pep: bool = False
     converted_income: float = Field(gt=0)
+    factors: list[RiskFactor] = Field(default_factory=list)
 
 
 class DecisionStatus(StrEnum):

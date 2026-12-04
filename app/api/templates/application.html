@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Application {{ application.id }} | Onboarding Demo{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <p class="eyebrow">APPLICATION DETAIL</p>
+  <h1>Process {{ application.id }}</h1>
+  <p>Current status: <strong class="status status-{{ application.status.value }}">{{ application.status.value|replace("_", " ")|title }}</strong></p>
+</section>
+<div id="application-detail"
+     hx-get="/ui/applications/{{ application.id }}/detail"
+     hx-trigger="load, every 3s"
+     hx-swap="outerHTML">
+  {% include "application_fragment.html" %}
+</div>
+<p><a href="/">← New application</a>{% if user.role == "analyst" %} · <a href="/compliance">Compliance queue</a>{% endif %}</p>
+{% endblock %}

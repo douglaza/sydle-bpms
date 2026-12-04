@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, Field, field_validator
 
-FailureMode = Literal["none", "http_500", "latency", "expired_token"]
+FailureMode = Literal["none", "http_500", "http_500_once", "latency", "expired_token"]
 
 
 class MockSettings(BaseModel):
