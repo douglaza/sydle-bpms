@@ -41,7 +41,7 @@ jobs:
         run: docker compose up -d --build --wait --wait-timeout 120
 
       - name: Scan application image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: sydle-bpms-web:local
@@ -52,7 +52,7 @@ jobs:
           severity: CRITICAL,HIGH
 
       - name: Scan Sydle mock image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: sydle-bpms-mock-sydle:local
@@ -63,7 +63,7 @@ jobs:
           severity: CRITICAL,HIGH
 
       - name: Scan auxiliary services image
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: sydle-bpms-mock-services:local
