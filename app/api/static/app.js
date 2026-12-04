@@ -254,9 +254,13 @@ function initializeCompliancePage(decisionForm) {
     }
   });
 
+  let failureModeSeq = 0;
+
   const refreshFailureMode = async () => {
+    const seq = ++failureModeSeq;
     const response = await fetch("/demo/mock/failure-mode");
     const body = await response.json();
+    if (seq !== failureModeSeq) return; // resposta antiga, ignora
     if (!response.ok) throw new Error(body.detail || "Could not read mock settings");
     failureMode.value = body.failure_mode;
     failureState.textContent = body.one_time_failures_remaining
@@ -265,6 +269,7 @@ function initializeCompliancePage(decisionForm) {
   };
 
   document.querySelector("#save-failure-mode").addEventListener("click", async () => {
+    const seq = ++failureModeSeq; // invalida GETs em andamento
     failureState.textContent = "Updating mock…";
     try {
       const response = await fetch("/demo/mock/failure-mode", {
@@ -273,11 +278,13 @@ function initializeCompliancePage(decisionForm) {
         body: JSON.stringify({ failure_mode: failureMode.value }),
       });
       const body = await response.json();
+      if (seq !== failureModeSeq) return;
       if (!response.ok) throw new Error(body.detail || "Could not update mock settings");
       failureState.textContent = body.one_time_failures_remaining
         ? "One HTTP 500 is queued; next Sydle request will retry."
         : `Current mode: ${body.failure_mode}`;
     } catch (error) {
+      if (seq !== failureModeSeq) return;
       failureState.textContent = error.message;
     }
   });
